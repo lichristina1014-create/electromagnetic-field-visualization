@@ -1,5 +1,6 @@
 /* ============================================================================
-   5.1 变化的磁场激发电场 —— 页面专属（一）：场景装配 / 信息卡 / 面板上半
+   5.1 变化的磁场激发电场 —— 页面专属（一）：场景装配 / 信息卡 / 波形条 / 面板上半
+   ★ 工程载体 = 电磁炉：线圈 → 交变磁通穿过锅底 → 涡流 → 焦耳热
    ⚠️ 所有进画布的串都必须走 parseRich()，所有进 DOM 的串都必须走 richHTML()。
    ============================================================================ */
 
@@ -12,7 +13,7 @@ function txt(x,y,str,o={}){
 }
 function rrPath(x,y,w,h,r){
   ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
-  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w,y+h-r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
   ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x+r,y+h);
   ctx.lineTo(x,y+h-r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
 }
@@ -22,15 +23,17 @@ function crd(x,y,w,h){
   ctx.save(); rrPath(x,y,w,h,10); ctx.strokeStyle='#DCE6EB'; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
 }
 const ZL = 1e4+40;
-const B_HEX   = '#0F9ED5';         /* 磁场区（蓝） */
-const EI_HEX  = '#D04A3A';         /* 感应电场 E_i（红） */
-const RING_HEX= '#E97132';         /* 导体环（橙） */
-const CAR_HEX = C.teal;            /* 载流子 */
-const FLX_HEX = '#B85A1E';         /* 磁通阴影 */
+const B_HEX   = '#0F9ED5';         /* 磁场 B（蓝） */
+const EI_HEX  = '#D04A3A';         /* 感应电场场线（红） */
+const EIAR_HEX= '#8E2418';         /* 涡流箭头（深绛红，压在发热色上仍清楚） */
+const COIL_HEX= '#E97132';         /* 线圈（橙） */
+const POT_HEX = '#7E8F9C';         /* 锅底金属（灰） */
+const HOT_HEX = '#D9452A';         /* 发热色 */
 
-function circlePts(r,n=N_RING_PTS){
-  const pts=[]; for(let i=0;i<=n;i++){ const a=2*Math.PI*i/n; pts.push(pt(r*Math.cos(a),r*Math.sin(a),0)); }
-  return pts;
+/* 圆上的点（带 z，保证 .d 不是 NaN） */
+function ringPts(r,z,n=N_RING_PTS){
+  const a=[]; for(let i=0;i<=n;i++){ const t=2*Math.PI*i/n; a.push(pt(r*Math.cos(t),r*Math.sin(t),z)); }
+  return a;
 }
 
 /* ══════════════════════════ 右上角信息卡 ══════════════════════════ */
@@ -53,103 +56,182 @@ function infoCard(title,rows,h){
 }
 
 /* ══════════════════════════ 场景零件 ══════════════════════════ */
-/* 磁区：虚线圆界 + 内部点阵（大小/透明度 ∝ |B|）+ 中心方向符号 ⊙/⊗ */
-function drawBField(){
-  if(!state.show.bfield) return;
-  curve(circlePts(R_B), {color:B_HEX,w:1.6,dash:[7,5],alpha:0.9,z:ZL-4});
-  const B=Bt(state.t), a=Math.min(1,Math.abs(B)/state.B0);
-  for(let gx=-2;gx<=2;gx++) for(let gy=-2;gy<=2;gy++){
-    const x=gx*R_B*0.34, y=gy*R_B*0.34;
-    if(Math.hypot(x,y)>R_B*0.80) continue;
-    marker(pt(x,y,0), {r:1.2+2.6*a, color:hexA(B_HEX,0.25+0.65*a), z:ZL-5});
-  }
-  text(pt(0,0,0), B>=0?'⊙':'⊗', {color:B_HEX,size:22,bold:true,dx:0,dy:0,align:'center',z:ZL-3});
-  /* ⚠️ B 标签要锚到磁区外（0.30）：锚在 R_B 边上时，低仰角（el=0.5）下
-     世界 y 投影被压缩 ⇒ 撞上盘心 ⊙/⊗ 符号（vis51 实测 52%） */
-  text(pt(0,0.30,0), '@{B}(t) 垂直纸面、随时间正弦变化', {color:B_HEX,size:11.5,bold:true,dx:0,dy:-10,align:'center',z:ZL});
+/* 线圈：锅底下方的三圈螺旋（世界 z<0） */
+function drawCoil(){
+  if(!state.show.coil) return;
+  const rings=[[0.55,0.58],[0.78,0.74],[1.00,0.95]];
+  for(const [f,a] of rings)
+    curve(ringPts(R_COIL*f,-0.050,64), {color:COIL_HEX,w:2.6,alpha:a,z:-0.052});
 }
-/* 感应电场：三个半径的同心圆环，切向箭头（长度 ∝ |E_φ|，方向随 dB/dt 反号翻转） */
-const EI_RINGS=[0.07, R_B, 0.26];
-function drawEField(){
-  if(!state.show.efield) return;
-  for(const r of EI_RINGS){
-    const E=EiAt(r,state.t);
+/* 锅底：半径 rPot 的金属圆盘（z=0） */
+function drawPot(){
+  poly(ringPts(state.rPot,0,84), {fill:'#DDE7EC',stroke:POT_HEX,w:1.4,fillAlpha:0.62,strokeAlpha:0.95,z:0});
+  /* 锅底边缘一圈厚边，强调"这是块金属板" */
+  curve(ringPts(state.rPot,0,84), {color:'#FFFFFF',w:1.0,alpha:0.55,z:0.0004});
+}
+/* 发热着色：温度越高越红（叠在盘面上） */
+function drawHeat(){
+  if(!state.show.heat) return;
+  const f=(state.temp-T_AMB)/(T_MAX-T_AMB);
+  if(f<=0.02) return;
+  poly(ringPts(state.rPot*0.99,0.0008,84),
+       {fill:HOT_HEX,fillAlpha:0.02+0.30*f,stroke:false,z:0.0008});
+}
+/* 涡流：盘面内的同心环 + 切向箭头（方向随 dB/dt 掉头） */
+const EDDY_F=[0.26,0.48,0.70,0.92];
+function drawEddy(){
+  if(!state.show.eddy) return;
+  const t=state.t;
+  for(const f of EDDY_F){
+    const r=state.rPot*f;
+    const E=EiAt(r,t);
+    curve(ringPts(r,0.0022,72), {color:'#B03A2C',w:1.6,alpha:0.52,z:0.0020});
     const len=clampLen(Math.abs(E)*LE,0,LE_MAX);
-    const pts=circlePts(r);
-    curve(pts, {color:EI_HEX,w:1.0,alpha:0.35,z:ZL-6});
-    if(len<LE_MIN) continue;                       /* dB/dt 过零瞬间：只留淡环 */
-    const sgn=Math.sign(E);                        /* E_φ>0 ⇒ 逆时针 */
-    for(let k=0;k<8;k++){
-      const a=2*Math.PI*k/8;
-      const p0=pt(r*Math.cos(a),r*Math.sin(a),0);
-      const da=sgn*len/r;                          /* 弧长 → 角度 */
-      const p1=pt(r*Math.cos(a+da),r*Math.sin(a+da),0);
-      arrow(p0,p1,{color:EI_HEX,w:1.8,headScale:0.9,alpha:0.95,z:ZL-3});
+    if(len<LE_MIN) continue;
+    const sgn=Math.sign(E);
+    const nA=Math.max(4,Math.round(4+r/0.08));
+    for(let k=0;k<nA;k++){
+      const a0=2*Math.PI*k/nA;
+      /* ★ 用 5 段折线逼近圆弧：直弦在 30° 跨度上会明显偏离切线，
+         投影到斜视椭圆里就成了"斜穿"的乱箭头（上一版实测） */
+      const da=sgn*Math.min(0.62,Math.max(0.24,len/r));
+      const pts=[];
+      for(let i=0;i<=5;i++){ const a=a0+da*i/5; pts.push(pt(r*Math.cos(a),r*Math.sin(a),0.0022)); }
+      curve(pts,{color:EIAR_HEX,w:2.2,alpha:0.95,z:0.0022,arrowEnd:true});
     }
   }
-  /* ⚠️ 标签组 = 世界原点锚 + 屏幕固定偏移竖排（盘左下）：
-     圆心密集区里锚在圆上的标签在任何相机角下都会互撞（vis51 实测三连） */
-  text(pt(EI_RINGS[2],0,0), '@{E}_i', {color:EI_HEX,size:11.5,bold:true,dx:8,dy:-8,z:ZL});
-  text(pt(0,0,0), '@{E}_i（红环 · 涡旋切向）', {color:EI_HEX,size:10.5,dx:-168,dy:108,z:ZL});
 }
-/* 磁通阴影：环套住的磁通区域（r=min(rLoop,R) 的圆盘） */
-function drawFlux(){
-  if(!state.show.flux) return;
-  const r=Math.min(state.rLoop,R_B);
-  const pts=circlePts(r);
-  poly(pts, {fill:FLX_HEX,stroke:FLX_HEX,w:0.8,fillAlpha:0.10,strokeAlpha:0.35,z:ZL-8});
-  text(pt(0,0,0), 'Φ 穿的面积（橙色阴影）', {color:FLX_HEX,size:10.5,dx:-168,dy:126,z:ZL});
-}
-/* 导体环 + 载流子（方向与快慢 ∝ I） */
-function drawRing(){
-  if(!state.show.ring) return;
-  curve(circlePts(state.rLoop), {color:RING_HEX,w:3.2,alpha:0.95,z:ZL-2});
-  curve(circlePts(state.rLoop), {color:'#8A4A12',w:1.0,alpha:0.8,z:ZL-2});
-  text(pt(0,0,0), '导体环（橙环 · 半径可调）', {color:'#8A4A12',size:10.5,dx:-168,dy:144,z:ZL});
-}
-function drawCarriers(){
-  if(!state.show.car || !state.show.ring) return;
-  const N=22;
-  for(let i=0;i<N;i++){
-    const a=state.flow+2*Math.PI*i/N;
-    marker(pt(state.rLoop*Math.cos(a),state.rLoop*Math.sin(a),0),
-           {r:3.2,color:'#F5FAFC',ring:'#0F4C66',z:ZL+4});
+/* 磁场：5 根垂直盘面的箭头，B>0 在上、B<0 在下（长度 ∝ |B|） */
+function drawBField(){
+  if(!state.show.bfield) return;
+  const B=Bt(state.t);
+  const a=Math.abs(B)/B0_RANGE[1];
+  if(a<0.004) return;
+  const h=0.018+0.085*a;
+  const R=state.rPot*0.55;
+  const P=[[0,0],[R,0],[-R,0],[0,R],[0,-R]];
+  for(const [x,y] of P){
+    if(B>=0) arrow(pt(x,y,0.006), pt(x,y,0.006+h), {color:B_HEX,w:2.0,alpha:0.42+0.5*Math.min(1,a*2.0),headScale:0.9,z:0.006+h});
+    else     arrow(pt(x,y,-0.006), pt(x,y,-0.006-h), {color:B_HEX,w:2.0,alpha:0.42+0.5*Math.min(1,a*2.0),headScale:0.9,z:-0.006-h});
   }
+  text(pt(0,state.rPot*0.02,0.105), '@{B}(t)', {color:B_HEX,size:12.5,bold:true,align:'center',dy:-4,z:ZL});
+}
+/* 场景短标签（长说明一律交给屏幕固定位置，避免随相机乱跑） */
+function drawLabels(){
+  text(pt(state.rPot,0,0), '锅底', {color:'#5F7482',size:11,dx:12,dy:2,z:ZL});
+  /* 线圈藏在锅底下方，屏幕上只有下缘露出来 ⇒ 标签锚到"屏幕最下方那一点"附近 */
+  text(pt(R_COIL*0.52,-R_COIL*0.85,-0.050), '线圈', {color:COIL_HEX,size:11,bold:true,dx:6,dy:14,z:ZL});
 }
 
 /* ══════════════════════════ 场景装配 ══════════════════════════ */
 function buildScene(){
   prims=[];                     /* ★ 第一句必须是 prims=[] */
-  drawFlux();
+  drawCoil();
+  drawPot();
+  drawHeat();
+  drawEddy();
   drawBField();
-  drawEField();
-  drawRing();
-  drawCarriers();
+  drawLabels();
 }
 
 /* ══════════ 信息卡内容 ══════════ */
-function fmtEmf(){ const e=emfAt(state.rLoop,state.t); return (e*1000).toFixed(1)+' mV'; }
+function fmtEmf(){ const e=emfAt(rEff(),state.t); return (Math.abs(e)<10?e.toFixed(2):e.toFixed(1))+' V'; }
 function currentCard(){
-  const B=Bt(state.t), dB=dBdt(state.t), inB=state.rLoop<R_B;
-  return ['法拉第电磁感应定律',[
-    ['@{B}(t) = B₀·sin(ωt)', B.toFixed(3)+' T',B_HEX],
-    ['dB/dt', (dB>=0?'+':'')+dB.toFixed(2)+' T/s'],
-    ['穿过环的磁通 Φ', (fluxAt(state.rLoop,state.t)*1000).toFixed(2)+' mWb'],
-    ['感应电动势 ℰ = −dΦ/dt', fmtEmf(),'#B85A1E'],
-    ['环上感应电场 E_i(r环)', EiAt(state.rLoop,state.t).toFixed(3)+' V/m'],
-    ['环电流 I = ℰ/R', (ringI(state.t)*1000).toFixed(1)+' mA'],
-    ['§ 环的位置'],
-    inB?['环在磁区内','E_i ∝ r（越大越强）','#2E7D32']
-       :['环套住整个磁区','ℰ 已饱和（不再随 r 变大）','#B85A1E'],
-  ],38+8*19+8];
+  const B=Bt(state.t), dB=dBdt(state.t), up=dB>=0;
+  return ['电磁炉：变化的磁场加热锅底',[
+    ['@{B}(t)', (B*1000).toFixed(1)+' mT', B_HEX],
+    ['dB/dt', (dB>=0?'+':'')+dB.toFixed(0)+' T/s'],
+    ['ℰ = −dΦ/dt', fmtEmf(), '#B85A1E'],
+    ['加热功率 P', potPower().toFixed(0)+' W', '#B85A1E'],
+    ['锅底温度', state.temp.toFixed(0)+' °C', state.temp>150?'#C0392B':'#2E7D32'],
+    ['§ 此刻'],
+    ['§', up?'Φ 在增大 → 涡流顺时针阻碍':'Φ 在减小 → 涡流逆时针维持', up?'#C0392B':'#156082'],
+    ['慢放倍数', '×'+Math.round(slowX()).toLocaleString()],
+  ], 38+8*19+8];
 }
-function drawOverlays(){ const c=currentCard(); infoCard(c[0],c[1],c[2]); }
+
+/* ══════════ 左上角"增减徽标"：把 dΦ/dt 的符号变成一眼可见的结论 ══════════ */
+function drawBadge(){
+  const dB=dBdt(state.t);
+  const up=dB>=0;
+  const hex=up?'#C0392B':'#156082';
+  const bg =up?'rgba(252,235,235,.96)':'rgba(230,241,251,.96)';
+  const x=14,y=52,w=248,h=76;
+  ctx.save(); ctx.shadowColor='rgba(30,60,80,.10)'; ctx.shadowBlur=8; ctx.shadowOffsetY=2;
+  rrPath(x,y,w,h,10); ctx.fillStyle=bg; ctx.fill(); ctx.restore();
+  ctx.save(); rrPath(x,y,w,h,10); ctx.strokeStyle=hexA(hex,.35); ctx.lineWidth=1; ctx.stroke(); ctx.restore();
+  txt(x+12,y+24, up?'Φ ↑ 磁通在增大':'Φ ↓ 磁通在减小', {size:16,bold:true,color:hex});
+  txt(x+12,y+45, 'dB/dt = '+(dB>=0?'+':'')+dB.toFixed(0)+' T/s', {size:11.5,color:'#5F7482'});
+  txt(x+12,y+63, up?'涡流顺时针（俯视）阻碍它':'涡流逆时针（俯视）维持它', {size:11.5,color:hex});
+}
+
+/* ══════════ 底部波形条：把"来回"摊平成看得见的曲线 ══════════ */
+const WAVE_H=104;
+function waveRect(){ return {x:14, y:H-WAVE_H-12, w:W-28, h:WAVE_H}; }
+function drawWave(){
+  if(!state.show.wave) return;
+  const {x,y,w,h}=waveRect();
+  crd(x,y,w,h);
+  const x0=x+12, x1=x+w-12;
+  const yt=y+28, yb=y+h-20, zero=(yt+yb)/2, amp=(yb-yt)/2*0.98;
+
+  /* P(t) ∝ (dB/dt)² 的填充带（永远 ≥0、频率是 B 的两倍） */
+  const NP=90;
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x0,zero);
+  for(let i=0;i<=NP;i++){
+    const tt=i/NP*T_VIS, px=x0+(x1-x0)*i/NP;
+    const c=Math.cos(TH(tt));
+    ctx.lineTo(px, zero-amp*0.62*Math.tanh(1.6*c*c));
+  }
+  ctx.lineTo(x1,zero); ctx.closePath();
+  ctx.globalAlpha=0.22; ctx.fillStyle=HOT_HEX; ctx.fill(); ctx.restore();
+
+  /* B(t) / ℰ(t)：各自按参考幅值归一化（tanh 软压缩，避免削顶） */
+  const drawCurve=(fn,color,wid)=>{
+    ctx.save(); ctx.beginPath();
+    for(let i=0;i<=NP;i++){
+      const tt=i/NP*T_VIS, px=x0+(x1-x0)*i/NP;
+      ctx.lineTo(px, zero-amp*fn(tt));
+    }
+    ctx.strokeStyle=color; ctx.lineWidth=wid; ctx.lineJoin='round'; ctx.stroke(); ctx.restore();
+  };
+  drawCurve(tt=>Math.tanh(Bt(tt)/(B0_RANGE[1]*0.42)), B_HEX, 1.9);
+  drawCurve(tt=>Math.tanh(emfAt(rEff(),tt)/55), EI_HEX, 1.9);
+
+  /* 零线 + 游标 */
+  ctx.save();
+  ctx.strokeStyle='#C9D6DD'; ctx.lineWidth=0.8;
+  ctx.beginPath(); ctx.moveTo(x0,zero); ctx.lineTo(x1,zero); ctx.stroke();
+  const cx=x0+(x1-x0)*(state.t/T_VIS);
+  ctx.strokeStyle='#7A8F9B'; ctx.setLineDash([3,3]);
+  ctx.beginPath(); ctx.moveTo(cx,yt-4); ctx.lineTo(cx,yb+2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(cx, zero-amp*Math.tanh(Bt(state.t)/(B0_RANGE[1]*0.42)),2.8,0,7);
+  ctx.fillStyle=B_HEX; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, zero-amp*Math.tanh(emfAt(rEff(),state.t)/55),2.8,0,7);
+  ctx.fillStyle=EI_RED_DOT; ctx.fill();
+  ctx.restore();
+
+  /* 文字 */
+  txt(x0, y+15, '@{B}(t)', {size:11,bold:true,color:B_HEX});
+  txt(x0+52, y+15, 'ℰ = −dΦ/dt', {size:11,bold:true,color:EI_HEX});
+  txt(x0+150, y+15, 'P ∝ (dB/dt)²', {size:11,color:'#B85A1E'});
+  txt(x1, y+15, '一个视觉周期 = 真实 1/'+(state.fHz/1000).toFixed(0)+' ms', {size:10.5,color:'#7A8F9B',align:'right'});
+  txt(x1, y+h-6, 't →', {size:10.5,color:'#A6B6C0',align:'right'});
+}
+const EI_RED_DOT='#D04A3A';
+
+function drawOverlays(){
+  drawWave();
+  const c=currentCard(); infoCard(c[0],c[1],c[2]);
+  drawBadge();
+}
 
 /* ══════════════════════════ 面板底部结论条 ══════════════════════════ */
 function subNote(){
-  return '磁场 @{B}(t) 一变，空间就激发出<b>涡旋状感应电场 @{E}_i</b>（红环，切向）——'+
-    '它不附着于导线，<b>没有导体环也存在</b>；导体环只是"接住"它：环里出现感应电流。<br>'+
-    '🔑 方向看楞次：电流的效果总是<b>阻碍磁通的变化</b>（dB/dt 变号时红环整体掉头）。';
+  return '线圈通高频交流 ⇒ 锅底处 @{B}(t) 正弦变化 ⇒ 金属里被激发出<b>涡旋感应电场 @{E}_i</b>'+
+    '（红环，切向）。<b>它不需要导线</b>：锅底没有回路，电子照样被推着绕圈 —— 这就是涡流。<br>'+
+    '🔑 方向看楞次：涡流的效果总是<b>阻碍磁通的变化</b>（dB/dt 变号时红环整体掉头）。';
 }
 
 /* ══════════════════════════ 右侧面板（上半） ══════════════════════════ */
@@ -174,13 +256,13 @@ function chipRow(parent,items,isOn,onPick){
   return box;
 }
 const SHOW_ITEMS=[
-  {k:'bfield',t:'磁场区 @{B}'},{k:'efield',t:'感应电场 @{E}_i'},{k:'flux',t:'磁通阴影'},
-  {k:'ring',t:'导体环'},{k:'car',t:'载流子'},
+  {k:'bfield',t:'磁场 @{B}'},{k:'eddy',t:'涡流环'},{k:'coil',t:'线圈'},
+  {k:'heat',t:'发热着色'},{k:'wave',t:'波形条'},
 ];
 function mkRange(sec,d){
-  const r=h('<div class="slider-row'+(d.wide?' w':'')+'"><label>'+richHTML(d.label)+'</label>'+
+  const r=h('<div class="slider-row'+(d.wide?' w':'')+'"><label style="width:'+(d.lw||62)+'px;white-space:nowrap">'+richHTML(d.label)+'</label>'+
     '<input type="range" id="s_'+d.k+'" min="'+d.min+'" max="'+d.max+'" step="'+d.step+'" value="'+d.get()+'">'+
-    '<span class="val" id="v_'+d.k+'">'+d.fmt(d.get())+'</span></div>');
+    '<span class="val" id="v_'+d.k+'" style="width:74px;white-space:nowrap">'+d.fmt(d.get())+'</span></div>');
   const inp=r.querySelector('input');
   inp.oninput=()=>{
     const eff=d.set(parseFloat(inp.value));
@@ -210,29 +292,52 @@ function renderSubSec(sec){
   sec.appendChild(h('<div class="ex-note" style="margin-top:7px">'+richHTML(subNote())+'</div>'));
 }
 const SLIDER_FMT={
-  B0:v=>'B₀ = '+v.toFixed(2)+' T', fHz:v=>'f = '+v.toFixed(1)+' Hz',
-  rLoop:v=>'r = '+v.toFixed(2)+' m', t:v=>'t = '+v.toFixed(2)+' s',
+  B0:v=>v.toFixed(1)+' mT', fHz:v=>fLabel(v), rPot:v=>(v*2).toFixed(0)+' mm',
+  t:v=>v.toFixed(2)+' s',
 };
+function fLabel(v){ const f=1000*Math.pow(40,Math.max(0,Math.min(100,v))/100);
+  return f>=1000?(f/1000).toFixed(1)+' kHz':f.toFixed(0)+' Hz'; }
 function syncSliders(){
   const set=(k,v)=>{ const s=document.getElementById('s_'+k); if(s) s.value=v;
     const e=document.getElementById('v_'+k); if(e) e.textContent=SLIDER_FMT[k]?SLIDER_FMT[k](v):String(v); };
-  set('B0',state.B0); set('fHz',state.fHz); set('rLoop',state.rLoop); set('t',state.t);
+  set('B0',state.B0*1000);
+  set('fHz',100*Math.log(state.fHz/1000)/Math.log(40));
+  set('rPot',state.rPot*1000);
+  set('t',state.t);
 }
 function renderSliders(sec){
   sec.innerHTML='';
-  sec.appendChild(h('<div class="slider-group-label">磁场与导体环</div>'));
-  mkRange(sec,{k:'B0',label:'磁感应强度幅值 B₀',wide:true,min:B0_RANGE[0],max:B0_RANGE[1],step:0.05,
-    get:()=>state.B0,set:v=>{state.B0=v; return clampState().B0;},fmt:v=>'B₀ = '+v.toFixed(2)+' T'});
-  mkRange(sec,{k:'fHz',label:'磁场变化频率 f',wide:true,min:F_RANGE[0],max:F_RANGE[1],step:0.1,
-    get:()=>state.fHz,set:v=>{state.fHz=v; return clampState().fHz;},fmt:v=>'f = '+v.toFixed(1)+' Hz'});
-  mkRange(sec,{k:'rLoop',label:'导体环半径 r（拖过 R=0.15 看 ℰ 饱和）',wide:true,min:R_LOOP_RANGE[0],max:R_LOOP_RANGE[1],step:0.01,
-    get:()=>state.rLoop,set:v=>{state.rLoop=v; return clampState().rLoop;},fmt:v=>'r = '+v.toFixed(2)+' m'});
-  sec.appendChild(h('<div class="slider-group-label g" style="margin-top:10px">时间进程</div>'));
-  mkRange(sec,{k:'t',label:'时间 t（看红环掉头、载流子换向）',wide:true,min:0,max:periodT(),step:0.01,
-    get:()=>state.t,set:v=>{state.playing=false; state.t=v;},fmt:v=>'t = '+v.toFixed(2)+' s'});
+  sec.appendChild(h('<div class="slider-group-label">磁场与锅具</div>'));
+  mkRange(sec,{k:'B0',label:'磁场幅值 B₀',lw:96,wide:true,min:5,max:30,step:0.5,
+    get:()=>state.B0*1000,set:v=>{state.B0=v/1000; return clampState().B0*1000;},fmt:v=>v.toFixed(1)+' mT'});
+  mkRange(sec,{k:'fHz',label:'频率 f',lw:96,wide:true,min:0,max:100,step:0.5,
+    get:()=>100*Math.log(state.fHz/1000)/Math.log(40),
+    set:v=>{ state.fHz=1000*Math.pow(40,Math.max(0,Math.min(100,v))/100); clampState();
+             return 100*Math.log(state.fHz/1000)/Math.log(40); },
+    fmt:v=>fLabel(v)});
+  mkRange(sec,{k:'rPot',label:'锅底直径',lw:96,wide:true,min:55,max:118,step:1,
+    get:()=>state.rPot*1000,set:v=>{state.rPot=v/1000; return clampState().rPot*1000;},fmt:v=>(v*2).toFixed(0)+' mm'});
+
+  sec.appendChild(h('<div class="slider-group-label g" style="margin-top:10px">锅具材料（等效耦合系数 κ）</div>'));
+  const box=h('<div class="sub-chips"></div>').firstChild;
+  Object.keys(MATS).forEach(k=>{
+    const b=h('<button class="chip'+(state.mat===k?' on':'')+'" data-mat="'+k+'">'+richHTML(MATS[k].name)+'</button>').firstChild;
+    b.onclick=()=>{ state.mat=k; state.temp=T_AMB; renderPanel(); needsRender=true; };
+    box.appendChild(b);
+  });
+  sec.appendChild(box);
+  sec.appendChild(h('<div class="ex-note" style="margin-top:6px">'+richHTML(MATS[state.mat].note)+'</div>'));
+
+  sec.appendChild(h('<div class="slider-group-label" style="margin-top:10px">时间进程</div>'));
+  mkRange(sec,{k:'t',label:'时间 t',lw:96,wide:true,min:0,max:T_VIS,step:0.01,
+    get:()=>state.t,set:v=>{state.playing=false; state.t=v;},fmt:v=>v.toFixed(2)+' s'});
   btnRow(sec,[
     {t:state.playing?'⏸ 暂停':'▶ 播放', on:!!state.playing, col:'acc',
       act:()=>{ playPause(); renderPanel(); }},
+    {t:'⏭ 单步 1/12', on:false,
+      act:()=>{ state.playing=false; state.t=(state.t+T_VIS/12)%T_VIS; renderPanel(); updateAll(); }},
+    {t:state.heating?'关火':'点火', on:state.heating, col:state.heating?'acc':'',
+      act:()=>{ state.heating=!state.heating; renderPanel(); updateAll(); }},
     {t:'↺ t = 0', on:false,
       act:()=>{ state.playing=false; state.t=0; renderPanel(); updateAll(); }},
   ]);

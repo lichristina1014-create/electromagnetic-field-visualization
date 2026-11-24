@@ -37,11 +37,15 @@ for(const must of ['const pt=(x,y,z)','const vcross=','const D2R=','function par
   if(!engine.includes(must)) throw new Error('❌ 引擎段缺：'+must);
 }
 
-/* ★ 5.1 的场景是半径 0.35 的俯视圆盘（半宽 ~0.42 加标注留白 ⇒ 0.48） */
+/* ★ 5.1 的场景是半径 0.118 的锅底圆盘（电磁炉），世界尺度比 2.3 小 3 倍
+      ⇒ camScale 要放大到 ~1.5·min(W,H)；同时把场景中心抬高到 0.44H，
+        给画布底部的波形条（WAVE_H=94）让位。 */
 const engReps=[
-  ['let cs=Math.min(W,H)/3.2*cam.zoom;', 'let cs=Math.min(W,H)/2.3*cam.zoom;'],
+  ['let cs=Math.min(W,H)/3.2*cam.zoom;', 'let cs=Math.min(W,H)*2.4*cam.zoom;'],
   ['const HALF_SCENE=0.92;             /* 场景在屏幕水平方向的半宽（世界单位；②③ 实测 0.81，① 取 0.90） */',
-   'const HALF_SCENE=0.48;             /* 5.1：俯视圆盘半径 0.35 + 标注留白 ⇒ 0.48 */'],
+   'const HALF_SCENE=0.15;             /* 5.1：锅底半径 0.118 + 标注留白 ⇒ 0.15 */'],
+  ['camScale=cs; CX2=Math.max(8,cx); CY=H*0.55;',
+   'camScale=cs; CX2=Math.max(8,cx); CY=H*0.48;'],
 ];
 for(const [a,b] of engReps){
   const n=engine.split(a).length-1;
@@ -55,14 +59,14 @@ const pg1 =fs.readFileSync(path.join(P51,'page1.js'),'utf8');
 const pg2 =fs.readFileSync(path.join(P51,'page2.js'),'utf8');
 
 const all=[engine,phys,nav,pg1,pg2].join('\n');
-const dupCheck=['pt','richHTML','parseRich','infoCard','txt','rrPath','crd','buildScene','drawOverlays','panel','state','clampState','EiAt','emfAt','fluxAt','ringI'];
+const dupCheck=['pt','richHTML','parseRich','infoCard','txt','rrPath','crd','buildScene','drawOverlays','panel','state','clampState','EiAt','emfAt','fluxAt','potPower','drawWave','drawBadge'];
 for(const d of dupCheck){
   const re=new RegExp('(?:^|\\n)(?:const|let|function)\\s+'+d+'\\b','g');
   const n=(all.match(re)||[]).length;
   if(n!==1) throw new Error('❌ 标识符 '+d+' 声明了 '+n+' 次（应恰好 1 次）');
 }
 const ENGINE_ONLY=['screenDot','hexA','CARD_X','CARD_Y','CARD_W','camU','vcross','D2R','prims','drawAxes','setupCamera','vdot','vmul','vadd'];
-const OWN=['clampState','EiAt','emfAt','fluxAt','ringI','Bt','dBdt','playPause'];
+const OWN=['clampState','EiAt','emfAt','fluxAt','potPower','stepTemp','slowX','matK','rEff','Bt','dBdt','playPause'];
 const wordRe=s=>new RegExp('(?:^|[^A-Za-z0-9_$])'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:[^A-Za-z0-9_$]|$)');
 for(const need of ENGINE_ONLY){
   if(!wordRe(need).test(engine)) throw new Error('❌ 引擎段里找不到 '+need);
