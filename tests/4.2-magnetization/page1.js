@@ -187,20 +187,26 @@ function loop1Lines(){
   const iA=state.flip?-1:1, lines=[];
   /* ★ 种子按 BIG_R 归一（0.5 倍轨道半径以内 / 略外一圈），换 BIG_R 不用重调；
      lim=0.95 ⇒ 场线跑到画布外被裁掉，比在 0.62 处凭空断头好看（v1 的坑）。
-     ⚠️ 不放 u0=0 的轴向种子：那条线是笔直沿 +z 的，会和 @{m} 箭头重合。 */
+     ⚠️ 不放 u0=0 的轴向种子：那条线是笔直沿 +z 的，会和 @{m} 箭头重合。
+     ⚠️⚠️ 也**不放贴壁种子**（±1.1·R）：场线绕着导线本身缠一圈，投影出来是
+       轨道两端各一个"小椭圆"，用户实测把它误读成"又一个小分子环"。
+       教学上要的是"一圈电流 ⇒ 一个大偶极场"，贴壁那圈只是数值细节。 */
   [-0.74,-0.42,0.42,0.74].forEach(f=>lines.push(traceLoop(f*BIG_R, 0.06*BIG_R, BIG_R, iA, 0.95)));
-  [BIG_R*1.10,-BIG_R*1.10].forEach(u0=>lines.push(traceLoop(u0,0,BIG_R,iA,0.95)));
   _fld1Cache={key,lines};
   return lines;
 }
 function drawMolecularScene(){
   if(state.show.box) drawAxes(EXT_AX);
-  /* 陪衬小环：说"磁介质里充满这样的小环"（位置固定，取向同主环）
+  /* 周围的原子：说"介质里到处都有这样的分子电流"（位置固定，取向同主原子）
+     ★ 必须和主原子**同构**（紫圈 + 红核），否则就是几个没有含义的裸环 ——
+       用户实测问"我圈出来的那几个小圆环是什么"。
      ★ 轨道放大到 BIG_R=0.44 后，这几个必须挪到 0.6~0.8 才不会压到轨道上 */
   if(state.show.lat){
     const n=state.flip?pt(0,0,-1):pt(0,0,1);
     [[0.66,0.28,0.16],[0.76,-0.14,-0.08],[0.58,-0.48,0.24]].forEach(p=>{
-      drawLoop(pt(p[0],p[1],p[2]), n, 0.08, LOOP_HEX, 0.4);
+      const c=pt(p[0],p[1],p[2]);
+      drawLoop(c, n, 0.08, LOOP_HEX, 0.5);
+      marker(c, {r:3.4, color:'#C0392B', alpha:0.9});   /* 小原子核（不给 z ⇒ 用自己的深度+0.02） */
     });
   }
   if(state.show.loop){
@@ -248,7 +254,8 @@ function drawMolecularScene(){
   /* ① 没有插图，左下角是空的 ⇒ caption 放屏幕空间（不进 3D、不压轴线） */
   textScreen(16,H-33,'电子绕核环行 ≡ 分子电流　｜　红球 = 原子核（质子）　蓝点 = 电子　紫圈 = 电子轨道',
              {size:10.5,color:'#7A8F9B'});
-  textScreen(16,H-16,'核的真实尺寸只有原子的 1/10⁵，这里放大约 10⁴ 倍才画得出', {size:9.5,color:'#A6B6C0'});
+  textScreen(16,H-16,'周围那几颗小原子 = 介质里无数个同样的分子；核的真实尺寸约原子的 1/10⁵（已放大示意）',
+             {size:9.5,color:'#A6B6C0'});
 }
 
 /* ══════════════════════════ ② 无外场 ══════════════════════════ */
@@ -462,7 +469,7 @@ function chipRow(parent,items,isOn,onPick){
   return box;
 }
 const SHOW_ITEMS={
-  molecular:[{k:'loop',t:'分子电流环（放大）'},{k:'lat',t:'周围的分子环'},{k:'fld',t:'环电流的场线'},{k:'box',t:'坐标轴'}],
+  molecular:[{k:'loop',t:'分子电流环（放大）'},{k:'lat',t:'周围的小原子'},{k:'fld',t:'环电流的场线'},{k:'box',t:'坐标轴'}],
   nofield:  [{k:'mol',t:'分子点阵'},{k:'inset',t:'表层放大插图'},{k:'box',t:'坐标轴'}],
   poling:   [{k:'mol',t:'分子点阵'},{k:'cur',t:'表面束缚电流'},{k:'bp',t:'磁化场 @{B}′ 线'},
              {k:'bt',t:'总场 @{B} 线'},{k:'b0',t:'外场参考线'},{k:'inset',t:'表层放大插图'},{k:'box',t:'坐标轴'}],
