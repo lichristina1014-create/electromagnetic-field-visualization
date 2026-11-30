@@ -19,7 +19,8 @@
      画面读数全部由这条链算出，任意两个量都能互相验算。
 
    ★ 单位制：m 用 10⁻²⁴ A·m²（≈ 玻尔磁子量级）、M 用 kA/m、B 用 mT ——
-     默认参数下 M ≈ 20 kA/m、B′ ≈ 25 mT，与 B₀ 同量级，叠加效果看得见。
+     默认参数（氢原子 m = 1.00 µ_B、n = 10²⁸/m³）下 M ≈ 64 kA/m、B′ ≈ 80 mT，
+     与 B₀=50 mT 同量级，叠加效果看得见。
    ⚠️ 这是"强磁性材料"的示意参数：真实顺磁质的取向度只有 ~10⁻⁵（朗之万函数），
      卡片里「真实取向度 L(a)」一行如实报告，画面取向度是示意放大（A_VIS）。
      铁磁质的磁畴机制不在本页展开。
@@ -31,20 +32,34 @@ const L42  = 0.62;             /* 棒长 m（轴沿 z，中心在原点） */
 const EXT_AX = 1.00;           /* 坐标轴长度（场线区到 ±1.1，轴略短不抢戏） */
 const RCD  = 0.05;             /* ②③ 分子电流环的**画成**半径（示意；真实是原子尺度） */
 const LOOP_Z = [-0.24,-0.12,0,0.12,0.24];   /* 5 层环（层距 0.12 > 2·RCD 的投影，不糊） */
-const BIG_R = 0.17;            /* ① 放大的那个分子环半径（示意） */
+const BIG_R = 0.44;            /* ① 那个原子的电子轨道半径（**画成**尺寸，示意）。
+                                  ★ 0.17 → 0.44（v2）：相机 half-scene=0.98 ⇒ 0.17 的轨道只有
+                                  投影 ~70 px，核和电子缩成一团小点（实测截图），原子读不出来。
+                                  0.44 ⇒ 直径 0.88 单位 ≈ 165 px，正好占画面主体，且留得下
+                                  m 箭头（≤0.50）与陪衬小环（0.6~0.8）。 */
 /* ②③ 每层六方密排（环心距 = 2·RCD ⇒ 相邻环**相切**，接触点反向抵消才看得见） */
 const LOOP_SP = 0.10;
 
 /* ============================== 物理常数 ============================== */
 const MU0 = 4*Math.PI*1e-7;    /* H/m */
+const E_CH  = 1.602176634e-19; /* 元电荷 C */
+const MU_B  = 9.2740100783e-24;/* 玻尔磁子 A·m² */
+const R_BOHR= 0.529;           /* 玻尔半径 Å（氢原子基态） */
 const KB  = 1.380649e-23;      /* J/K */
 const N_DENS = 1e28;           /* 分子数密度 /m³（典型固体原子密度量级，示意） */
 const T_TEMP = 300;            /* K */
-const A_VIS = 1.8e4;            /* 取向度示意放大系数：s_vis = min(1, A_VIS·a_phys)。
-                                   ⚠️ 真实 a_phys = mB/kT 在默认参数下只有 ~3.8e-5（顺磁质）⇒
-                                  不放大 ~2e4 倍根本看不见；放大后默认 s_vis ≈ 0.68、
-                                  M ≈ 21 kA/m、B′ ≈ 27 mT，与 B₀ 同量级（"强磁性材料"示意）。
-                                  卡片里「真实取向度 L(a)」一行按**未放大的真实值**如实报告。 */
+const A_VIS = 6.1e3;            /* 取向度示意放大系数：s_vis = min(1, A_VIS·a_phys)
+   ----------------------------------------------------------------------------
+   ⚠️ 真实 a_phys = mB/k_BT 在默认参数下只有 ~1.1e-4（顺磁质）⇒ 不放大几千倍根本看不见；
+      放大后默认 s_vis ≈ 0.68、M ≈ 64 kA/m、B′ ≈ 80 mT、µ_r ≈ 2.6（"强磁性材料"示意）。
+   ★★ 这个系数的**唯一**作用是把「分子到底转了多少」画到屏幕上，所以标定判据在屏幕空间：
+      slerpZ 的插值参数 s 必须落在 [0.5,0.85] 才既看得出取向、又不到"全部趴平"的假象。
+      s=0.68 也是 v1（A_VIS=1.8e4）时用户已验收的观感 ⇒ v2 保持同一个 s。
+   ★★ v2（m 由"10 Å/1 µA 假想环"改成**真实氢原子 1.00 µB**）后 m 涨 2.95 倍 ⇒
+      要让 s 不变，A_VIS 反而从 1.8e4 **降**到 6.1e3（夸大倍数小 3 倍，更如实）；
+      代价是 M、B′、µ_r 同步涨 2.95 倍（21→64 kA/m、27→80 mT、1.55→2.61）——
+      ③ 的总场线因此弯得更明显（µ_r 更大），实测画面更清楚，故按新值定型。
+   ⚠️ 卡片里「真实取向度 L(a)」一行按**未放大的真实值**如实报告，别用 s_vis。 */
 const FIELD_N = 240;           /* 圆柱面电流的环堆叠数（实测 240 已收敛，见 field-check.js） */
 
 /* ============================== 确定性伪随机 ============================== */
@@ -57,8 +72,8 @@ function mkRng(seed){
 const state = {
   mode:'molecular',            /* molecular | nofield | poling */
   /* ①（③ 的 M 也由这两个量算出 ⇒ 跨页签联动，同 3.1 的 a/b） */
-  iC:1.0,                      /* 分子电流 µA */
-  rC:10,                       /* 分子环半径 Å */
+  iC:1.06,                     /* 电子环行电流 mA（= e·v/2πr，玻尔轨道上 1.06 mA） */
+  rC:R_BOHR,                   /* 电子轨道半径 Å（默认玻尔半径 0.529 Å） */
   flip:false,                  /* ① 翻转电流方向（看 @{m} 反向） */
   /* ③ */
   B0:50,                       /* 外场终值 mT */
@@ -76,9 +91,9 @@ const state = {
   autoRotate:false,
   cardTab:'1',
 };
-const IC_RANGE=[0.2,3.0], RC_RANGE=[5,15], B0_RANGE=[5,100];
+const IC_RANGE=[0.2,3.0], RC_RANGE=[0.30,1.50], B0_RANGE=[5,100];
 const PRESET={
-  molecular:{iC:1.0, rC:10, flip:false},
+  molecular:{iC:1.06, rC:R_BOHR, flip:false},
   nofield:  {},
   poling:   {B0:50, t:1, g:1},
 };
@@ -93,8 +108,12 @@ function clampState(){
 }
 
 /* ============================== 分子层面 ============================== */
-function mMol(){ return state.iC*1e-6 * Math.PI*Math.pow(state.rC*1e-10,2); }   /* A·m² */
+function mMol(){ return state.iC*1e-3 * Math.PI*Math.pow(state.rC*1e-10,2); }   /* A·m² */
 function mMax(){ return N_DENS*mMol(); }                                       /* A/m */
+/* 电子速率 v = i·2πr/e（由轨道电流和半径反推；玻尔轨道上正好 2.19×10⁶ m/s） */
+function vElec(){ return state.iC*1e-3*2*Math.PI*(state.rC*1e-10)/E_CH; }      /* m/s */
+/* 磁矩的等价闭式：m = i·S = e·v·r/2（与 π 无关，正好是一个玻尔磁子） */
+function mClosed(){ return E_CH*vElec()*(state.rC*1e-10)/2; }
 /* 朗之万函数 L(a) = coth(a) − 1/a（真实取向度 ⟨cosθ⟩）。
    ⚠️ a→0 必须走级数：coth(a)−1/a 是 ∞−∞，直接算会掉进 1e-16 的浮点噪声（2.3 的教训）。 */
 function langevin(a){
@@ -304,7 +323,7 @@ function traceMerid(u0,z0,lam,sgn,opt){
   return pts;
 }
 /* ① 的单环场线（loopB3 直接算，不查表） */
-function traceLoop(u0,z0,a,iAmp){
+function traceLoop(u0,z0,a,iAmp,lim){
   const maxSteps=1600, h=0.010;
   const B=(u,z)=>{ const p=pt(u,0,z); const b=loopB3(p,a); return [b.x*iAmp,b.z*iAmp]; };
   const dir=(u,z)=>{ const b=B(u,z); const l=Math.hypot(b[0],b[1]); return l<1e-14?null:[b[0]/l,b[1]/l]; };
@@ -318,7 +337,8 @@ function traceLoop(u0,z0,a,iAmp){
     len+=h; pts.push([u,z]);
     const du=u-u0, dz=z-z0;
     if(len>0.10 && du*du+dz*dz<0.0004){ pts.push([u0,z0]); break; }
-    if(Math.abs(z)>0.62||Math.abs(u)>0.62) break;
+    const LM=(lim==null?0.62:lim);
+    if(Math.abs(z)>LM||Math.abs(u)>LM) break;
   }
   return pts;
 }

@@ -342,7 +342,8 @@ function drawAxes(ext){
      画面读数全部由这条链算出，任意两个量都能互相验算。
 
    ★ 单位制：m 用 10⁻²⁴ A·m²（≈ 玻尔磁子量级）、M 用 kA/m、B 用 mT ——
-     默认参数下 M ≈ 20 kA/m、B′ ≈ 25 mT，与 B₀ 同量级，叠加效果看得见。
+     默认参数（氢原子 m = 1.00 µ_B、n = 10²⁸/m³）下 M ≈ 64 kA/m、B′ ≈ 80 mT，
+     与 B₀=50 mT 同量级，叠加效果看得见。
    ⚠️ 这是"强磁性材料"的示意参数：真实顺磁质的取向度只有 ~10⁻⁵（朗之万函数），
      卡片里「真实取向度 L(a)」一行如实报告，画面取向度是示意放大（A_VIS）。
      铁磁质的磁畴机制不在本页展开。
@@ -354,20 +355,34 @@ const L42  = 0.62;             /* 棒长 m（轴沿 z，中心在原点） */
 const EXT_AX = 1.00;           /* 坐标轴长度（场线区到 ±1.1，轴略短不抢戏） */
 const RCD  = 0.05;             /* ②③ 分子电流环的**画成**半径（示意；真实是原子尺度） */
 const LOOP_Z = [-0.24,-0.12,0,0.12,0.24];   /* 5 层环（层距 0.12 > 2·RCD 的投影，不糊） */
-const BIG_R = 0.17;            /* ① 放大的那个分子环半径（示意） */
+const BIG_R = 0.44;            /* ① 那个原子的电子轨道半径（**画成**尺寸，示意）。
+                                  ★ 0.17 → 0.44（v2）：相机 half-scene=0.98 ⇒ 0.17 的轨道只有
+                                  投影 ~70 px，核和电子缩成一团小点（实测截图），原子读不出来。
+                                  0.44 ⇒ 直径 0.88 单位 ≈ 165 px，正好占画面主体，且留得下
+                                  m 箭头（≤0.50）与陪衬小环（0.6~0.8）。 */
 /* ②③ 每层六方密排（环心距 = 2·RCD ⇒ 相邻环**相切**，接触点反向抵消才看得见） */
 const LOOP_SP = 0.10;
 
 /* ============================== 物理常数 ============================== */
 const MU0 = 4*Math.PI*1e-7;    /* H/m */
+const E_CH  = 1.602176634e-19; /* 元电荷 C */
+const MU_B  = 9.2740100783e-24;/* 玻尔磁子 A·m² */
+const R_BOHR= 0.529;           /* 玻尔半径 Å（氢原子基态） */
 const KB  = 1.380649e-23;      /* J/K */
 const N_DENS = 1e28;           /* 分子数密度 /m³（典型固体原子密度量级，示意） */
 const T_TEMP = 300;            /* K */
-const A_VIS = 1.8e4;            /* 取向度示意放大系数：s_vis = min(1, A_VIS·a_phys)。
-                                   ⚠️ 真实 a_phys = mB/kT 在默认参数下只有 ~3.8e-5（顺磁质）⇒
-                                  不放大 ~2e4 倍根本看不见；放大后默认 s_vis ≈ 0.68、
-                                  M ≈ 21 kA/m、B′ ≈ 27 mT，与 B₀ 同量级（"强磁性材料"示意）。
-                                  卡片里「真实取向度 L(a)」一行按**未放大的真实值**如实报告。 */
+const A_VIS = 6.1e3;            /* 取向度示意放大系数：s_vis = min(1, A_VIS·a_phys)
+   ----------------------------------------------------------------------------
+   ⚠️ 真实 a_phys = mB/k_BT 在默认参数下只有 ~1.1e-4（顺磁质）⇒ 不放大几千倍根本看不见；
+      放大后默认 s_vis ≈ 0.68、M ≈ 64 kA/m、B′ ≈ 80 mT、µ_r ≈ 2.6（"强磁性材料"示意）。
+   ★★ 这个系数的**唯一**作用是把「分子到底转了多少」画到屏幕上，所以标定判据在屏幕空间：
+      slerpZ 的插值参数 s 必须落在 [0.5,0.85] 才既看得出取向、又不到"全部趴平"的假象。
+      s=0.68 也是 v1（A_VIS=1.8e4）时用户已验收的观感 ⇒ v2 保持同一个 s。
+   ★★ v2（m 由"10 Å/1 µA 假想环"改成**真实氢原子 1.00 µB**）后 m 涨 2.95 倍 ⇒
+      要让 s 不变，A_VIS 反而从 1.8e4 **降**到 6.1e3（夸大倍数小 3 倍，更如实）；
+      代价是 M、B′、µ_r 同步涨 2.95 倍（21→64 kA/m、27→80 mT、1.55→2.61）——
+      ③ 的总场线因此弯得更明显（µ_r 更大），实测画面更清楚，故按新值定型。
+   ⚠️ 卡片里「真实取向度 L(a)」一行按**未放大的真实值**如实报告，别用 s_vis。 */
 const FIELD_N = 240;           /* 圆柱面电流的环堆叠数（实测 240 已收敛，见 field-check.js） */
 
 /* ============================== 确定性伪随机 ============================== */
@@ -380,8 +395,8 @@ function mkRng(seed){
 const state = {
   mode:'molecular',            /* molecular | nofield | poling */
   /* ①（③ 的 M 也由这两个量算出 ⇒ 跨页签联动，同 3.1 的 a/b） */
-  iC:1.0,                      /* 分子电流 µA */
-  rC:10,                       /* 分子环半径 Å */
+  iC:1.06,                     /* 电子环行电流 mA（= e·v/2πr，玻尔轨道上 1.06 mA） */
+  rC:R_BOHR,                   /* 电子轨道半径 Å（默认玻尔半径 0.529 Å） */
   flip:false,                  /* ① 翻转电流方向（看 @{m} 反向） */
   /* ③ */
   B0:50,                       /* 外场终值 mT */
@@ -399,9 +414,9 @@ const state = {
   autoRotate:false,
   cardTab:'1',
 };
-const IC_RANGE=[0.2,3.0], RC_RANGE=[5,15], B0_RANGE=[5,100];
+const IC_RANGE=[0.2,3.0], RC_RANGE=[0.30,1.50], B0_RANGE=[5,100];
 const PRESET={
-  molecular:{iC:1.0, rC:10, flip:false},
+  molecular:{iC:1.06, rC:R_BOHR, flip:false},
   nofield:  {},
   poling:   {B0:50, t:1, g:1},
 };
@@ -416,8 +431,12 @@ function clampState(){
 }
 
 /* ============================== 分子层面 ============================== */
-function mMol(){ return state.iC*1e-6 * Math.PI*Math.pow(state.rC*1e-10,2); }   /* A·m² */
+function mMol(){ return state.iC*1e-3 * Math.PI*Math.pow(state.rC*1e-10,2); }   /* A·m² */
 function mMax(){ return N_DENS*mMol(); }                                       /* A/m */
+/* 电子速率 v = i·2πr/e（由轨道电流和半径反推；玻尔轨道上正好 2.19×10⁶ m/s） */
+function vElec(){ return state.iC*1e-3*2*Math.PI*(state.rC*1e-10)/E_CH; }      /* m/s */
+/* 磁矩的等价闭式：m = i·S = e·v·r/2（与 π 无关，正好是一个玻尔磁子） */
+function mClosed(){ return E_CH*vElec()*(state.rC*1e-10)/2; }
 /* 朗之万函数 L(a) = coth(a) − 1/a（真实取向度 ⟨cosθ⟩）。
    ⚠️ a→0 必须走级数：coth(a)−1/a 是 ∞−∞，直接算会掉进 1e-16 的浮点噪声（2.3 的教训）。 */
 function langevin(a){
@@ -627,7 +646,7 @@ function traceMerid(u0,z0,lam,sgn,opt){
   return pts;
 }
 /* ① 的单环场线（loopB3 直接算，不查表） */
-function traceLoop(u0,z0,a,iAmp){
+function traceLoop(u0,z0,a,iAmp,lim){
   const maxSteps=1600, h=0.010;
   const B=(u,z)=>{ const p=pt(u,0,z); const b=loopB3(p,a); return [b.x*iAmp,b.z*iAmp]; };
   const dir=(u,z)=>{ const b=B(u,z); const l=Math.hypot(b[0],b[1]); return l<1e-14?null:[b[0]/l,b[1]/l]; };
@@ -641,7 +660,8 @@ function traceLoop(u0,z0,a,iAmp){
     len+=h; pts.push([u,z]);
     const du=u-u0, dz=z-z0;
     if(len>0.10 && du*du+dz*dz<0.0004){ pts.push([u0,z0]); break; }
-    if(Math.abs(z)>0.62||Math.abs(u)>0.62) break;
+    const LM=(lim==null?0.62:lim);
+    if(Math.abs(z)>LM||Math.abs(u)>LM) break;
   }
   return pts;
 }
@@ -729,34 +749,34 @@ function loopPts(c,n,r,N){
    被新大纲取代，暂从导航移除（比奥-萨伐尔、安培环路可作将来 4.3 / 4.4 补回）。 */
 const NAV = [
   { ch:'第 1 章 · 矢量分析', items:[
-    { id:'coord',  t:'1.1 三种常见坐标系', ready:true, href:'index.html?v=20261123r1' },
-    { id:'ch1-2',  t:'1.2 矢量的代数运算', ready:true, href:'1.2-vector-algebra.htm?v=20261123r1' },
-    { id:'ch1-3',  t:'1.3 方向导数与梯度', ready:true, href:'1.3-directional-derivative.htm?v=20261123r1' },
-    { id:'ch1-4',  t:'1.4 通量与散度',     ready:true, href:'1.4-divergence-flux.htm?v=20261123r1' },
-    { id:'ch1-5',  t:'1.5 环量与旋度',     ready:true, href:'1.5-curl-circulation.htm?v=20261123r1' },
+    { id:'coord',  t:'1.1 三种常见坐标系', ready:true, href:'index.html?v=20261130r1' },
+    { id:'ch1-2',  t:'1.2 矢量的代数运算', ready:true, href:'1.2-vector-algebra.htm?v=20261130r1' },
+    { id:'ch1-3',  t:'1.3 方向导数与梯度', ready:true, href:'1.3-directional-derivative.htm?v=20261130r1' },
+    { id:'ch1-4',  t:'1.4 通量与散度',     ready:true, href:'1.4-divergence-flux.htm?v=20261130r1' },
+    { id:'ch1-5',  t:'1.5 环量与旋度',     ready:true, href:'1.5-curl-circulation.htm?v=20261130r1' },
   ]},
   { ch:'第 2 章 · 静电场', items:[
-    { id:'ch2-1', t:'2.1 电场强度与电荷密度', ready:true, href:'2.1-field-charge-density.htm?v=20261123r1' },
-    { id:'ch2-2', t:'2.2 静电场中的导体',     ready:true, href:'2.2-conductor-electrostatic.htm?v=20261123r1' },
-    { id:'ch2-3', t:'2.3 静电场中的电介质',   ready:true, href:'2.3-dielectric-polarization.htm?v=20261123r1' },
-    { id:'ch2-4', t:'2.4 高斯定理及其应用', ready:true, href:'2.4-gauss-law.htm?v=20261123r1' },
-    { id:'ch2-5', t:'2.5 多导体系统的电容与串扰', ready:true, href:'2.5-multi-conductor-crosstalk.htm?v=20261123r1' },
+    { id:'ch2-1', t:'2.1 电场强度与电荷密度', ready:true, href:'2.1-field-charge-density.htm?v=20261130r1' },
+    { id:'ch2-2', t:'2.2 静电场中的导体',     ready:true, href:'2.2-conductor-electrostatic.htm?v=20261130r1' },
+    { id:'ch2-3', t:'2.3 静电场中的电介质',   ready:true, href:'2.3-dielectric-polarization.htm?v=20261130r1' },
+    { id:'ch2-4', t:'2.4 高斯定理及其应用', ready:true, href:'2.4-gauss-law.htm?v=20261130r1' },
+    { id:'ch2-5', t:'2.5 多导体系统的电容与串扰', ready:true, href:'2.5-multi-conductor-crosstalk.htm?v=20261130r1' },
   ]},
   { ch:'第 3 章 · 恒定电场', items:[
-    { id:'ch3-1', t:'3.1 电流的分类', ready:true, href:'3.1-current-density.htm?v=20261123r1' },
-    { id:'ch3-2', t:'3.2 恒定电场的特点', ready:true, href:'3.2-constant-field.htm?v=20261123r1' },
+    { id:'ch3-1', t:'3.1 电流的分类', ready:true, href:'3.1-current-density.htm?v=20261130r1' },
+    { id:'ch3-2', t:'3.2 恒定电场的特点', ready:true, href:'3.2-constant-field.htm?v=20261130r1' },
   ]},
   { ch:'第 4 章 · 恒定磁场', items:[
-    { id:'ch4-1', t:'4.1 磁感应强度与磁通量', ready:true, href:'4.1-magnetic-flux.htm?v=20261123r1' },
+    { id:'ch4-1', t:'4.1 磁感应强度与磁通量', ready:true, href:'4.1-magnetic-flux.htm?v=20261130r1' },
     { id:'ch4-2', t:'4.2 磁介质的磁化', ready:true, active:true },
   ]},
 
   { ch:'第 5 章 · 时变电磁场', items:[
-    { id:'ch5-1', t:'5.1 变化的磁场激发电场', ready:true, href:'5.1-faraday-induction.htm?v=20261123r1' },
-    { id:'ch5-2', t:'5.2 变化的电场激发磁场', ready:true, href:'5.2-displacement-current.htm?v=20261123r1' },
-    { id:'ch5-4', t:'5.4 介质边界与反射透射', ready:true, href:'5.4-media-boundary.htm?v=20261123r1' },
-    { id:'ch5-6', t:'5.6 坡印廷矢量与能量流', ready:true, href:'5.6-poynting-vector.htm?v=20261123r1' },
-    { id:'ch5-8', t:'5.8 电磁波传播实验室 ★', ready:true, href:'5.8-wave-lab.htm?v=20261123r1' },
+    { id:'ch5-1', t:'5.1 变化的磁场激发电场', ready:true, href:'5.1-faraday-induction.htm?v=20261130r1' },
+    { id:'ch5-2', t:'5.2 变化的电场激发磁场', ready:true, href:'5.2-displacement-current.htm?v=20261130r1' },
+    { id:'ch5-4', t:'5.4 介质边界与反射透射', ready:true, href:'5.4-media-boundary.htm?v=20261130r1' },
+    { id:'ch5-6', t:'5.6 坡印廷矢量与能量流', ready:true, href:'5.6-poynting-vector.htm?v=20261130r1' },
+    { id:'ch5-8', t:'5.8 电磁波传播实验室 ★', ready:true, href:'5.8-wave-lab.htm?v=20261130r1' },
   ]},
 ];
 
@@ -948,36 +968,54 @@ function loop1Lines(){
   const key=(state.flip?1:0)+'';
   if(_fld1Cache.key===key) return _fld1Cache.lines;
   const iA=state.flip?-1:1, lines=[];
-  [-0.12,-0.06,0,0.06,0.12].forEach(u0=>lines.push(traceLoop(u0,0.025,BIG_R,iA)));
-  [BIG_R+0.03,-(BIG_R+0.03)].forEach(u0=>lines.push(traceLoop(u0,0,BIG_R,iA)));
+  /* ★ 种子按 BIG_R 归一（0.5 倍轨道半径以内 / 略外一圈），换 BIG_R 不用重调；
+     lim=0.95 ⇒ 场线跑到画布外被裁掉，比在 0.62 处凭空断头好看（v1 的坑）。
+     ⚠️ 不放 u0=0 的轴向种子：那条线是笔直沿 +z 的，会和 @{m} 箭头重合。 */
+  [-0.74,-0.42,0.42,0.74].forEach(f=>lines.push(traceLoop(f*BIG_R, 0.06*BIG_R, BIG_R, iA, 0.95)));
+  [BIG_R*1.10,-BIG_R*1.10].forEach(u0=>lines.push(traceLoop(u0,0,BIG_R,iA,0.95)));
   _fld1Cache={key,lines};
   return lines;
 }
 function drawMolecularScene(){
   if(state.show.box) drawAxes(EXT_AX);
-  /* 陪衬小环：说"磁介质里充满这样的小环"（位置固定，取向同主环） */
+  /* 陪衬小环：说"磁介质里充满这样的小环"（位置固定，取向同主环）
+     ★ 轨道放大到 BIG_R=0.44 后，这几个必须挪到 0.6~0.8 才不会压到轨道上 */
   if(state.show.lat){
     const n=state.flip?pt(0,0,-1):pt(0,0,1);
-    [[0.44,0.20,0.14],[0.52,-0.12,-0.06],[0.40,-0.30,0.18]].forEach(p=>{
-      drawLoop(pt(p[0],p[1],p[2]), n, 0.055, LOOP_HEX, 0.4);
+    [[0.66,0.28,0.16],[0.76,-0.14,-0.08],[0.58,-0.48,0.24]].forEach(p=>{
+      drawLoop(pt(p[0],p[1],p[2]), n, 0.08, LOOP_HEX, 0.4);
     });
   }
   if(state.show.loop){
-    const pts=loop1Pts();
-    curve(pts, {color:LOOP_HEX, w:2.6, alpha:0.95, z:ZL-1});
-    /* 环上流向箭头（比点阵里的大一号） */
-    const ph=(loopPhase*0.4)%1, t=2*Math.PI*ph;
     const n=state.flip?pt(0,0,-1):pt(0,0,1);
     const [uu,vv]=loopFrame(n);
     const c=O;
-    const A=vadd(c, vadd(vmul(uu,BIG_R*Math.cos(t+0.10)), vmul(vv,BIG_R*Math.sin(t+0.10))));
-    const B=vadd(c, vadd(vmul(uu,BIG_R*Math.cos(t-0.05)), vmul(vv,BIG_R*Math.sin(t-0.05))));
-    const dir=vnorm(vsub(A,B)), side=vmul(vnorm(vcross(n,dir)), BIG_R*0.15);
-    poly([A, vadd(B,side), vsub(B,side)], {fill:LOOP_HI, stroke:LOOP_HI, w:1,
+    const onOrb=a=>vadd(c, vadd(vmul(uu,BIG_R*Math.cos(a)), vmul(vv,BIG_R*Math.sin(a))));
+    /* 电子轨道（紫）：这一圈就是"分子电流"那个环 */
+    curve(loop1Pts(), {color:LOOP_HEX, w:2.4, alpha:0.9, z:ZL-1});
+    /* 轨道上的电流方向箭头 */
+    const t=2*Math.PI*((loopPhase*0.4)%1);
+    const A=onOrb(t+0.10), Bp=onOrb(t-0.05);
+    const dir=vnorm(vsub(A,Bp)), side=vmul(vnorm(vcross(n,dir)), BIG_R*0.10);
+    poly([A, vadd(Bp,side), vsub(Bp,side)], {fill:LOOP_HI, stroke:LOOP_HI, w:1,
       fillAlpha:0.95, strokeAlpha:0.95, z:ZL+2});
-    /* 磁矩 @{m}：沿环流右手定则的方向，长度随 m 线性涨（有钳制，见下） */
-    const mRef=3.0e-6*Math.PI*Math.pow(15e-10,2);       /* 量程上端处的 m */
-    const Lm=0.13+0.32*Math.max(0,Math.min(1,mMol()/mRef));
+    /* ★ 原子核（质子）：真实半径只有原子的 1e-5，这里放大约 1e4 倍才看得见。
+       ⚠️ 场景里**不再写"原子核"三字**：核就在三条坐标轴的原点上，任何贴身标签都会压在
+       x/y 轴或轨道上（实测压在 x 轴线上）—— 改用左下角 caption 的图例 "红球 = 质子"。 */
+    marker(c, {r:11, color:'#C0392B', z:ZL+10});
+    text(c, '+', {size:14, bold:true, color:'#FFFFFF', align:'center', dy:1, z:ZL+12});
+    /* ★ 电子：沿轨道环行 —— 这一圈环行就是分子电流 i = e/T */
+    const sgn=state.flip?-1:1;
+    const th=sgn*2*Math.PI*(((loopPhase*3.2)%1+1)%1);
+    const trail=[];
+    for(let k=7;k>=0;k--) trail.push(onOrb(th - sgn*0.085*k));
+    curve(trail, {color:'#2E86AB', w:4.6, alpha:0.34, z:ZL+7});
+    marker(onOrb(th), {r:7, color:'#1F6FB2', z:ZL+9});
+    /* 磁矩 @{m}：沿电子环行的右手定则方向，长度随 m 线性涨（有钳制） */
+    const mRef=3.0e-3*Math.PI*Math.pow(1.5e-10,2);      /* 量程上端处的 m */
+    /* ★ 偏移+线性：默认氢原子 m=1 µ_B 只有量程上端的 4% ⇒ 纯线性会短到看不见，
+       故给 0.24 的底长（≈ 0.44 轨道半径的 55%，落在轨道内、不压轴线） */
+    const Lm=0.24+0.30*Math.max(0,Math.min(1,mMol()/mRef));
     const tip=pt(0,0,state.flip?-Lm:Lm);
     arrow(O, tip, {color:LOOP_HI, w:2.6, headScale:1.15, z:ZL+4});
     text(tip, '@{m}', {color:LOOP_HI, size:13.5, bold:true, dx:9, dy:-8, z:ZL+6});
@@ -991,8 +1029,9 @@ function drawMolecularScene(){
     }
   }
   /* ① 没有插图，左下角是空的 ⇒ caption 放屏幕空间（不进 3D、不压轴线） */
-  textScreen(16,H-18,'一个分子电流：画面大小是示意的，真实是原子尺度',
+  textScreen(16,H-33,'电子绕核环行 ≡ 分子电流　｜　红球 = 原子核（质子）　蓝点 = 电子　紫圈 = 电子轨道',
              {size:10.5,color:'#7A8F9B'});
+  textScreen(16,H-16,'核的真实尺寸只有原子的 1/10⁵，这里放大约 10⁴ 倍才画得出', {size:9.5,color:'#A6B6C0'});
 }
 
 /* ══════════════════════════ ② 无外场 ══════════════════════════ */
@@ -1118,20 +1157,20 @@ function buildScene(){
 /* ══════════════ 信息卡内容 ══════════ */
 function currentCard(){
   if(state.mode==='molecular'){
-    const m=mMol(), S=Math.PI*Math.pow(state.rC*1e-10,2), mub=m/9.2740100783e-24;
-    return ['分子电流 · 磁矩 @{m}',[
-      ['分子电流 i', state.iC.toFixed(2)+' µA'],
-      ['环半径 r_c', state.rC.toFixed(1)+' Å'],
-      ['环面积 S = πr_c²', (S/1e-18).toFixed(2)+'×10'+supStr(-18)+' m²'],
+    const m=mMol(), S=Math.PI*Math.pow(state.rC*1e-10,2), mub=m/MU_B, v=vElec();
+    return ['氢原子：电子环行 · 磁矩 @{m}',[
+      ['电子轨道半径 r', state.rC.toFixed(2)+' Å'],
+      ['电子速率 v', (v/1e6).toFixed(2)+'×10'+supStr(6)+' m/s'],
+      ['环行电流 i = e/T', state.iC.toFixed(2)+' mA'],
+      ['轨道面积 S = πr²', (S/1e-20).toFixed(2)+'×10'+supStr(-20)+' m²'],
       ['磁矩 m = i·S', (m/1e-24).toFixed(2)+'×10'+supStr(-24)+' A·m²'],
       ['　折合玻尔磁子', mub.toFixed(2)+' µ_B'],
-      ['§ 一块磁介质里充满这样的小环'],
-      ['　分子数密度 n', '1×10'+supStr(28)+' /m³'],
+      ['§ 一块磁介质里充满这样的原子'],
       ['　全部同向时 M = n·m', (mMax()/1e3).toFixed(1)+' kA/m'],
       ['　届时 @{B}′ = µ₀M', (MU0*mMax()*1e3).toFixed(1)+' mT'],
       ['§ 磁矩方向：右手定则'],
-      ['　四指顺电流、拇指指 @{m}', state.flip?'当前沿 −z':'当前沿 +z'],
-    ],238];
+      ['　四指顺环行、拇指 @{m}', state.flip?'当前沿 −z':'当前沿 +z'],
+    ],255];
   }
   if(state.mode==='nofield'){
     return ['无外加磁场',[
@@ -1170,9 +1209,9 @@ function drawOverlays(){ const c=currentCard(); infoCard(c[0],c[1],c[2]); }
 /* ══════════════════════════ 面板底部的实时结论条 ══════════════════════════ */
 function subNote(){
   if(state.mode==='molecular')
-    return '<b>每个分子电流是一个小环</b>，磁矩 @{m} = i·S，方向由右手定则给出。'+
-      '把 <b>i 或 r_c</b> 拖大一倍：m 分别翻一倍 / 翻四倍（S 按 r_c² 涨）。<br>'+
-      '右下角那块<b>表层放大</b>在 ②③ 才出现 —— 它回答"这么多小环怎么变成一圈表面电流"。';
+    return '<b>电子绕核环行，就等效于一个分子电流</b>：m = i·S = e·v·r/2，方向由右手定则给出。'+
+      '把 <b>i 或 r</b> 拖大一倍：m 分别翻一倍 / 翻四倍（S 按 r² 涨）。<br>'+
+      '核的磁矩比电子的小三个量级、可忽略 ⇒ m 全部来自<b>电子的轨道运动</b>；这是安培"分子电流"假说的现代版。';
   if(state.mode==='nofield')
     return '<b>没有外加磁场时，分子电流的取向杂乱无章</b>：每一个环都在流，'+
       '但环流的朝向 / 转向处处不同，<b>宏观上互相抵消</b>。<br>'+
@@ -1247,7 +1286,7 @@ function renderSubSec(sec){
 }
 /* ⚠️ 这里的格式必须与 mkRange 建滑块时的 fmt **完全一致**（syncSliders 会反复调用）。 */
 const SLIDER_FMT={
-  iC:v=>v.toFixed(2)+' µA', rC:v=>v.toFixed(1)+' Å',
+  iC:v=>v.toFixed(2)+' mA', rC:v=>v.toFixed(2)+' Å',
   B0:v=>v.toFixed(0)+' mT', t:v=>Math.round(v*100)+'%',
 };
 function syncSliders(){
@@ -1258,21 +1297,23 @@ function syncSliders(){
 function renderSliders(sec){
   sec.innerHTML='';
   if(state.mode==='molecular'){
-    sec.appendChild(h('<div class="slider-group-label">一个分子电流有多大</div>'));
-    mkRange(sec,{k:'iC',label:'分子电流 i',wide:true,min:IC_RANGE[0],max:IC_RANGE[1],step:0.02,
-      get:()=>state.iC,set:v=>{state.iC=v;},fmt:v=>v.toFixed(2)+' µA'});
-    mkRange(sec,{k:'rC',label:'环半径 r_c',wide:true,min:RC_RANGE[0],max:RC_RANGE[1],step:0.1,
-      get:()=>state.rC,set:v=>{state.rC=v;},fmt:v=>v.toFixed(1)+' Å'});
+    sec.appendChild(h('<div class="slider-group-label">这个原子的电子怎么转</div>'));
+    mkRange(sec,{k:'iC',label:'环行电流 i',wide:true,min:IC_RANGE[0],max:IC_RANGE[1],step:0.02,
+      get:()=>state.iC,set:v=>{state.iC=v;},fmt:v=>v.toFixed(2)+' mA'});
+    mkRange(sec,{k:'rC',label:'轨道半径 r',wide:true,min:RC_RANGE[0],max:RC_RANGE[1],step:0.001,
+      get:()=>state.rC,set:v=>{state.rC=v;},fmt:v=>v.toFixed(2)+' Å'});
+    /* ⚠️ step 必须 ≤ 0.001：默认 0.529 Å 是**三位小数**，step=0.01 时 input 会被浏览器
+       吸到 0.53，chk ⑫ 的"滑块显示 = state"断言立刻挂掉（实测）。 */
     btnRow(sec,[
-      {t:'翻转电流方向（看 @{m} 反向）', col:'p', on:state.flip,
+      {t:'翻转环行方向（看 @{m} 反向）', col:'p', on:state.flip,
         act:()=>{ state.flip=!state.flip; renderPanel(); updateAll(); }},
-      {t:'回到默认', on:Math.abs(state.iC-1)<1e-9&&Math.abs(state.rC-10)<1e-9,
-        act:()=>{ state.iC=1.0; state.rC=10; renderPanel(); updateAll(); }},
+      {t:'回到氢原子', on:Math.abs(state.iC-1.06)<1e-9&&Math.abs(state.rC-R_BOHR)<1e-9,
+        act:()=>{ state.iC=1.06; state.rC=R_BOHR; renderPanel(); updateAll(); }},
     ]);
     sec.appendChild(h('<div class="ex-note" style="margin-top:9px">'+richHTML(
-      'r_c 用的是<b>真实原子尺度</b>（Å）；画面上的环按同一比例放大到看得见。'+
-      '右上角卡片里的 m = i·S、M = n·m 都按滑块上的<b>真实值</b>算 —— '+
-      '③ 页的磁化强度由这两个滑块决定。')+'</div>'));
+      'r 用的是<b>真实原子尺度</b>（Å）；画面上的轨道按同一比例放大到看得见。'+
+      'i 由电子速率决定（i = e·v/2πr），所以两个滑块一起决定 v；'+
+      '默认值就是<b>氢原子基态</b>：r = 0.529 Å、v = 2.19×10⁶ m/s ⇒ m 恰好 = 1 个玻尔磁子。')+'</div>'));
   } else if(state.mode==='nofield'){
     btnRow(sec,[
       {t:'重新随机（换一种杂乱摆法）', col:'p',
@@ -1338,32 +1379,33 @@ function polNote(){
    ============================================================================ */
 const CARDS={
   molecular:[
-    {k:'1',tab:'1. 磁介质 = 无数分子电流',cls:'c1',body:
-      '把一块磁介质放大到分子尺度，看到的不是颗粒，而是<b>无数多个绕着小圈流动的电流</b>'+
-      '—— 分子电流（原子内电荷运动的经典图像）：'+
-      '<div class="frm">一块磁介质 = 无数个分子电流小环</div>'+
-      '<ul><li>每个环流使分子获得一个<b>磁矩</b> @{m} —— 它是带方向的矢量</li>'+
-      '<li>方向用<b>右手定则</b>：四指顺环流方向，拇指指 @{m}</li>'+
-      '<li>拖 <b>i</b>（电流大小）或 <b>r_c</b>（环半径）：@{m} 随之改变，'+
-      '画面上的紫色箭头长度就是 @{m} 的相对大小</li></ul>'+
-      '<div class="ex-note">页面为看得见把环放得极大：真实分子电流是<b>原子尺度</b>（Å），'+
-      '画面大小只是示意，卡片读数按滑块上的真实值算。</div>'},
+    {k:'1',tab:'1. 电子绕核转 = 分子电流',cls:'c1',body:
+      '把一块磁介质放大到原子尺度，看到的是一颗颗<b>原子</b>：中心的核，外面的电子绕着它转。'+
+      '电子这一圈<b>环行就等效于一个分子电流</b> —— 安培 1820 年的"分子电流"假说，'+
+      '今天看就是<b>电子的轨道运动</b>：'+
+      '<div class="frm">一个原子 ≡ 一个分子电流小环</div>'+
+      '<ul><li>核的磁矩比电子的小三个量级、可忽略 ⇒ @{m} 全部来自<b>电子的环行</b></li>'+
+      '<li>环行使原子获得<b>磁矩</b> @{m}，方向用<b>右手定则</b>：四指顺电子环行、拇指指 @{m}</li>'+
+      '<li>拖 <b>i</b>（环行电流）或 <b>r</b>（轨道半径）：@{m} 随之改变，'+
+      '紫色箭头长度就是 @{m} 的相对大小</li></ul>'+
+      '<div class="ex-note">画面把核画得极大：真实原子核的直径只有原子的 1/10⁵（约 10⁻¹⁵ m）。'+
+      '电子其实没有确定轨道（是电子云），这里用经典轨道表示它的"环行"，读数按真实值算。</div>'},
     {k:'2',tab:'2. 磁矩 @{m} = i·S',cls:'c2',body:
-      '环流的磁矩只由"流多少、流多大圈"决定：'+
-      '<div class="frm">@{m} = i·S = i·πr_c²　　单位 A·m²</div>'+
-      '<ul><li>默认 i = 1.00 µA、r_c = 10 Å ⇒ @{m} ≈ 3.1×10'+'⁻²⁴'+' A·m² ≈ 0.34 µ_B'+
-      '（玻尔磁子量级）</li>'+
-      '<li><b>i 翻倍 ⇒ @{m} 翻倍；r_c 翻倍 ⇒ @{m} 翻四倍</b>（S 按 r_c² 涨）</li>'+
-      '<li>按「翻转电流方向」：@{m} 精确反向 —— 箭头与场线同时反过来</li></ul>'+
+      '电子绕一圈，就相当于一匝通电线圈：'+
+      '<div class="frm">@{m} = i·S = i·πr² = e·v·r/2　　（A·m²）</div>'+
+      '<ul><li>默认值就是<b>氢原子基态</b>：r = 0.529 Å、v = 2.19×10⁶ m/s'+
+      ' ⇒ i = 1.06 mA、@{m} = 9.27×10'+'⁻²⁴'+' A·m² = <b>1.00 µ_B</b> —— 玻尔磁子就是这么来的</li>'+
+      '<li><b>i 翻倍 ⇒ @{m} 翻倍；r 翻倍 ⇒ @{m} 翻四倍</b>（S 按 r² 涨）</li>'+
+      '<li>按「翻转环行方向」：@{m} 精确反向 —— 箭头与场线同时反过来</li></ul>'+
       '<div class="frm">整块介质的磁化强度上限：M = n·m　（n = 10²⁸ /m³）</div>'+
-      '<div class="ex-note">⭐ 记住这条链：<b>i、r_c → @{m} → M</b>。'+
+      '<div class="ex-note">⭐ 记住这条链：<b>i、r → @{m} → M</b>。'+
       '③ 页签的磁化强度就是由这两个滑块算出来的。</div>'},
-    {k:'3',tab:'3. 环流的磁场 · 右手定则',cls:'c3',body:
-      '一个环流的磁场（画面上的紫色细线）：'+
-      '<div class="frm">右手定则：四指顺电流，拇指指 @{m} = 环"这一面"出磁场的方向</div>'+
+    {k:'3',tab:'3. 环行电子的磁场 · 右手定则',cls:'c3',body:
+      '这个环行电子激发的磁场（画面上的紫色细线）：'+
+      '<div class="frm">右手定则：四指顺电子环行，拇指指 @{m} = 环"这一面"出磁场的方向</div>'+
       '<ul><li>环的 <b>+@{m} 一侧</b>：场线向外穿出，像一块小磁铁的 N 极</li>'+
       '<li>另一侧：场线绕一圈回来穿入，像 S 极</li>'+
-      '<li>贴着环导线处最强，远处迅速衰减</li></ul>'+
+      '<li>贴着轨道处最强，远处迅速衰减</li></ul>'+
       '<div class="ex-note">⟶ ②③ 页签里那 95 个小环<b>每一个都在产生这样的场</b>：'+
       '杂乱无章时互相抵消，取向排列时叠加成可观的宏观磁场 —— 这就是本页剩下的全部故事。</div>'},
   ],
@@ -1399,7 +1441,7 @@ const CARDS={
       '<ul><li>每个环受到"让 @{m} 转向 @{B}₀"的力矩 ⇒ 环面逐渐趴倒到垂直于 +z</li>'+
       '<li>拖 <b>t 进度条</b>可停在任意时刻：0~18% 还没加场，18%→100% 外场从零建到设定值</li>'+
       '<li>按 <b>▶</b> 播放全过程：外场、分子取向、表面电流、磁化场<b>一起长出来</b></li></ul>'+
-      '<div class="ex-note">⚠️ 画面取向度是<b>示意放大</b>的（s_视 = min(1, 1.8×10⁴·a)，'+
+      '<div class="ex-note">⚠️ 画面取向度是<b>示意放大</b>的（s_视 = min(1, 6.1×10³·a)，'+
       'a = mB/k_BT）。真实顺磁质的取向度只有 ~10⁻⁵，卡片「真实取向度 L(a)」一行'+
       '按未放大的真实值如实报告；参数按"强磁性材料"设，只为让 µ_r 明显大于 1。</div>'},
     {k:'2',tab:'2. 外表面合成宏观环形电流',cls:'c2',body:

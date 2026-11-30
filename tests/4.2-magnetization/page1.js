@@ -185,36 +185,54 @@ function loop1Lines(){
   const key=(state.flip?1:0)+'';
   if(_fld1Cache.key===key) return _fld1Cache.lines;
   const iA=state.flip?-1:1, lines=[];
-  [-0.12,-0.06,0,0.06,0.12].forEach(u0=>lines.push(traceLoop(u0,0.025,BIG_R,iA)));
-  [BIG_R+0.03,-(BIG_R+0.03)].forEach(u0=>lines.push(traceLoop(u0,0,BIG_R,iA)));
+  /* ★ 种子按 BIG_R 归一（0.5 倍轨道半径以内 / 略外一圈），换 BIG_R 不用重调；
+     lim=0.95 ⇒ 场线跑到画布外被裁掉，比在 0.62 处凭空断头好看（v1 的坑）。
+     ⚠️ 不放 u0=0 的轴向种子：那条线是笔直沿 +z 的，会和 @{m} 箭头重合。 */
+  [-0.74,-0.42,0.42,0.74].forEach(f=>lines.push(traceLoop(f*BIG_R, 0.06*BIG_R, BIG_R, iA, 0.95)));
+  [BIG_R*1.10,-BIG_R*1.10].forEach(u0=>lines.push(traceLoop(u0,0,BIG_R,iA,0.95)));
   _fld1Cache={key,lines};
   return lines;
 }
 function drawMolecularScene(){
   if(state.show.box) drawAxes(EXT_AX);
-  /* 陪衬小环：说"磁介质里充满这样的小环"（位置固定，取向同主环） */
+  /* 陪衬小环：说"磁介质里充满这样的小环"（位置固定，取向同主环）
+     ★ 轨道放大到 BIG_R=0.44 后，这几个必须挪到 0.6~0.8 才不会压到轨道上 */
   if(state.show.lat){
     const n=state.flip?pt(0,0,-1):pt(0,0,1);
-    [[0.44,0.20,0.14],[0.52,-0.12,-0.06],[0.40,-0.30,0.18]].forEach(p=>{
-      drawLoop(pt(p[0],p[1],p[2]), n, 0.055, LOOP_HEX, 0.4);
+    [[0.66,0.28,0.16],[0.76,-0.14,-0.08],[0.58,-0.48,0.24]].forEach(p=>{
+      drawLoop(pt(p[0],p[1],p[2]), n, 0.08, LOOP_HEX, 0.4);
     });
   }
   if(state.show.loop){
-    const pts=loop1Pts();
-    curve(pts, {color:LOOP_HEX, w:2.6, alpha:0.95, z:ZL-1});
-    /* 环上流向箭头（比点阵里的大一号） */
-    const ph=(loopPhase*0.4)%1, t=2*Math.PI*ph;
     const n=state.flip?pt(0,0,-1):pt(0,0,1);
     const [uu,vv]=loopFrame(n);
     const c=O;
-    const A=vadd(c, vadd(vmul(uu,BIG_R*Math.cos(t+0.10)), vmul(vv,BIG_R*Math.sin(t+0.10))));
-    const B=vadd(c, vadd(vmul(uu,BIG_R*Math.cos(t-0.05)), vmul(vv,BIG_R*Math.sin(t-0.05))));
-    const dir=vnorm(vsub(A,B)), side=vmul(vnorm(vcross(n,dir)), BIG_R*0.15);
-    poly([A, vadd(B,side), vsub(B,side)], {fill:LOOP_HI, stroke:LOOP_HI, w:1,
+    const onOrb=a=>vadd(c, vadd(vmul(uu,BIG_R*Math.cos(a)), vmul(vv,BIG_R*Math.sin(a))));
+    /* 电子轨道（紫）：这一圈就是"分子电流"那个环 */
+    curve(loop1Pts(), {color:LOOP_HEX, w:2.4, alpha:0.9, z:ZL-1});
+    /* 轨道上的电流方向箭头 */
+    const t=2*Math.PI*((loopPhase*0.4)%1);
+    const A=onOrb(t+0.10), Bp=onOrb(t-0.05);
+    const dir=vnorm(vsub(A,Bp)), side=vmul(vnorm(vcross(n,dir)), BIG_R*0.10);
+    poly([A, vadd(Bp,side), vsub(Bp,side)], {fill:LOOP_HI, stroke:LOOP_HI, w:1,
       fillAlpha:0.95, strokeAlpha:0.95, z:ZL+2});
-    /* 磁矩 @{m}：沿环流右手定则的方向，长度随 m 线性涨（有钳制，见下） */
-    const mRef=3.0e-6*Math.PI*Math.pow(15e-10,2);       /* 量程上端处的 m */
-    const Lm=0.13+0.32*Math.max(0,Math.min(1,mMol()/mRef));
+    /* ★ 原子核（质子）：真实半径只有原子的 1e-5，这里放大约 1e4 倍才看得见。
+       ⚠️ 场景里**不再写"原子核"三字**：核就在三条坐标轴的原点上，任何贴身标签都会压在
+       x/y 轴或轨道上（实测压在 x 轴线上）—— 改用左下角 caption 的图例 "红球 = 质子"。 */
+    marker(c, {r:11, color:'#C0392B', z:ZL+10});
+    text(c, '+', {size:14, bold:true, color:'#FFFFFF', align:'center', dy:1, z:ZL+12});
+    /* ★ 电子：沿轨道环行 —— 这一圈环行就是分子电流 i = e/T */
+    const sgn=state.flip?-1:1;
+    const th=sgn*2*Math.PI*(((loopPhase*3.2)%1+1)%1);
+    const trail=[];
+    for(let k=7;k>=0;k--) trail.push(onOrb(th - sgn*0.085*k));
+    curve(trail, {color:'#2E86AB', w:4.6, alpha:0.34, z:ZL+7});
+    marker(onOrb(th), {r:7, color:'#1F6FB2', z:ZL+9});
+    /* 磁矩 @{m}：沿电子环行的右手定则方向，长度随 m 线性涨（有钳制） */
+    const mRef=3.0e-3*Math.PI*Math.pow(1.5e-10,2);      /* 量程上端处的 m */
+    /* ★ 偏移+线性：默认氢原子 m=1 µ_B 只有量程上端的 4% ⇒ 纯线性会短到看不见，
+       故给 0.24 的底长（≈ 0.44 轨道半径的 55%，落在轨道内、不压轴线） */
+    const Lm=0.24+0.30*Math.max(0,Math.min(1,mMol()/mRef));
     const tip=pt(0,0,state.flip?-Lm:Lm);
     arrow(O, tip, {color:LOOP_HI, w:2.6, headScale:1.15, z:ZL+4});
     text(tip, '@{m}', {color:LOOP_HI, size:13.5, bold:true, dx:9, dy:-8, z:ZL+6});
@@ -228,8 +246,9 @@ function drawMolecularScene(){
     }
   }
   /* ① 没有插图，左下角是空的 ⇒ caption 放屏幕空间（不进 3D、不压轴线） */
-  textScreen(16,H-18,'一个分子电流：画面大小是示意的，真实是原子尺度',
+  textScreen(16,H-33,'电子绕核环行 ≡ 分子电流　｜　红球 = 原子核（质子）　蓝点 = 电子　紫圈 = 电子轨道',
              {size:10.5,color:'#7A8F9B'});
+  textScreen(16,H-16,'核的真实尺寸只有原子的 1/10⁵，这里放大约 10⁴ 倍才画得出', {size:9.5,color:'#A6B6C0'});
 }
 
 /* ══════════════════════════ ② 无外场 ══════════════════════════ */
@@ -355,20 +374,20 @@ function buildScene(){
 /* ══════════════ 信息卡内容 ══════════ */
 function currentCard(){
   if(state.mode==='molecular'){
-    const m=mMol(), S=Math.PI*Math.pow(state.rC*1e-10,2), mub=m/9.2740100783e-24;
-    return ['分子电流 · 磁矩 @{m}',[
-      ['分子电流 i', state.iC.toFixed(2)+' µA'],
-      ['环半径 r_c', state.rC.toFixed(1)+' Å'],
-      ['环面积 S = πr_c²', (S/1e-18).toFixed(2)+'×10'+supStr(-18)+' m²'],
+    const m=mMol(), S=Math.PI*Math.pow(state.rC*1e-10,2), mub=m/MU_B, v=vElec();
+    return ['氢原子：电子环行 · 磁矩 @{m}',[
+      ['电子轨道半径 r', state.rC.toFixed(2)+' Å'],
+      ['电子速率 v', (v/1e6).toFixed(2)+'×10'+supStr(6)+' m/s'],
+      ['环行电流 i = e/T', state.iC.toFixed(2)+' mA'],
+      ['轨道面积 S = πr²', (S/1e-20).toFixed(2)+'×10'+supStr(-20)+' m²'],
       ['磁矩 m = i·S', (m/1e-24).toFixed(2)+'×10'+supStr(-24)+' A·m²'],
       ['　折合玻尔磁子', mub.toFixed(2)+' µ_B'],
-      ['§ 一块磁介质里充满这样的小环'],
-      ['　分子数密度 n', '1×10'+supStr(28)+' /m³'],
+      ['§ 一块磁介质里充满这样的原子'],
       ['　全部同向时 M = n·m', (mMax()/1e3).toFixed(1)+' kA/m'],
       ['　届时 @{B}′ = µ₀M', (MU0*mMax()*1e3).toFixed(1)+' mT'],
       ['§ 磁矩方向：右手定则'],
-      ['　四指顺电流、拇指指 @{m}', state.flip?'当前沿 −z':'当前沿 +z'],
-    ],238];
+      ['　四指顺环行、拇指 @{m}', state.flip?'当前沿 −z':'当前沿 +z'],
+    ],255];
   }
   if(state.mode==='nofield'){
     return ['无外加磁场',[
@@ -407,9 +426,9 @@ function drawOverlays(){ const c=currentCard(); infoCard(c[0],c[1],c[2]); }
 /* ══════════════════════════ 面板底部的实时结论条 ══════════════════════════ */
 function subNote(){
   if(state.mode==='molecular')
-    return '<b>每个分子电流是一个小环</b>，磁矩 @{m} = i·S，方向由右手定则给出。'+
-      '把 <b>i 或 r_c</b> 拖大一倍：m 分别翻一倍 / 翻四倍（S 按 r_c² 涨）。<br>'+
-      '右下角那块<b>表层放大</b>在 ②③ 才出现 —— 它回答"这么多小环怎么变成一圈表面电流"。';
+    return '<b>电子绕核环行，就等效于一个分子电流</b>：m = i·S = e·v·r/2，方向由右手定则给出。'+
+      '把 <b>i 或 r</b> 拖大一倍：m 分别翻一倍 / 翻四倍（S 按 r² 涨）。<br>'+
+      '核的磁矩比电子的小三个量级、可忽略 ⇒ m 全部来自<b>电子的轨道运动</b>；这是安培"分子电流"假说的现代版。';
   if(state.mode==='nofield')
     return '<b>没有外加磁场时，分子电流的取向杂乱无章</b>：每一个环都在流，'+
       '但环流的朝向 / 转向处处不同，<b>宏观上互相抵消</b>。<br>'+
@@ -484,7 +503,7 @@ function renderSubSec(sec){
 }
 /* ⚠️ 这里的格式必须与 mkRange 建滑块时的 fmt **完全一致**（syncSliders 会反复调用）。 */
 const SLIDER_FMT={
-  iC:v=>v.toFixed(2)+' µA', rC:v=>v.toFixed(1)+' Å',
+  iC:v=>v.toFixed(2)+' mA', rC:v=>v.toFixed(2)+' Å',
   B0:v=>v.toFixed(0)+' mT', t:v=>Math.round(v*100)+'%',
 };
 function syncSliders(){
@@ -495,21 +514,23 @@ function syncSliders(){
 function renderSliders(sec){
   sec.innerHTML='';
   if(state.mode==='molecular'){
-    sec.appendChild(h('<div class="slider-group-label">一个分子电流有多大</div>'));
-    mkRange(sec,{k:'iC',label:'分子电流 i',wide:true,min:IC_RANGE[0],max:IC_RANGE[1],step:0.02,
-      get:()=>state.iC,set:v=>{state.iC=v;},fmt:v=>v.toFixed(2)+' µA'});
-    mkRange(sec,{k:'rC',label:'环半径 r_c',wide:true,min:RC_RANGE[0],max:RC_RANGE[1],step:0.1,
-      get:()=>state.rC,set:v=>{state.rC=v;},fmt:v=>v.toFixed(1)+' Å'});
+    sec.appendChild(h('<div class="slider-group-label">这个原子的电子怎么转</div>'));
+    mkRange(sec,{k:'iC',label:'环行电流 i',wide:true,min:IC_RANGE[0],max:IC_RANGE[1],step:0.02,
+      get:()=>state.iC,set:v=>{state.iC=v;},fmt:v=>v.toFixed(2)+' mA'});
+    mkRange(sec,{k:'rC',label:'轨道半径 r',wide:true,min:RC_RANGE[0],max:RC_RANGE[1],step:0.001,
+      get:()=>state.rC,set:v=>{state.rC=v;},fmt:v=>v.toFixed(2)+' Å'});
+    /* ⚠️ step 必须 ≤ 0.001：默认 0.529 Å 是**三位小数**，step=0.01 时 input 会被浏览器
+       吸到 0.53，chk ⑫ 的"滑块显示 = state"断言立刻挂掉（实测）。 */
     btnRow(sec,[
-      {t:'翻转电流方向（看 @{m} 反向）', col:'p', on:state.flip,
+      {t:'翻转环行方向（看 @{m} 反向）', col:'p', on:state.flip,
         act:()=>{ state.flip=!state.flip; renderPanel(); updateAll(); }},
-      {t:'回到默认', on:Math.abs(state.iC-1)<1e-9&&Math.abs(state.rC-10)<1e-9,
-        act:()=>{ state.iC=1.0; state.rC=10; renderPanel(); updateAll(); }},
+      {t:'回到氢原子', on:Math.abs(state.iC-1.06)<1e-9&&Math.abs(state.rC-R_BOHR)<1e-9,
+        act:()=>{ state.iC=1.06; state.rC=R_BOHR; renderPanel(); updateAll(); }},
     ]);
     sec.appendChild(h('<div class="ex-note" style="margin-top:9px">'+richHTML(
-      'r_c 用的是<b>真实原子尺度</b>（Å）；画面上的环按同一比例放大到看得见。'+
-      '右上角卡片里的 m = i·S、M = n·m 都按滑块上的<b>真实值</b>算 —— '+
-      '③ 页的磁化强度由这两个滑块决定。')+'</div>'));
+      'r 用的是<b>真实原子尺度</b>（Å）；画面上的轨道按同一比例放大到看得见。'+
+      'i 由电子速率决定（i = e·v/2πr），所以两个滑块一起决定 v；'+
+      '默认值就是<b>氢原子基态</b>：r = 0.529 Å、v = 2.19×10⁶ m/s ⇒ m 恰好 = 1 个玻尔磁子。')+'</div>'));
   } else if(state.mode==='nofield'){
     btnRow(sec,[
       {t:'重新随机（换一种杂乱摆法）', col:'p',

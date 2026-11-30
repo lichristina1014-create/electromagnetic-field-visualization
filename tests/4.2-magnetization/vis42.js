@@ -76,8 +76,8 @@ const fails=[];
 for(const [az,el] of CAMS){
   cam.az=az; cam.el=el; cam.zoom=1; cam.px=0; cam.py=0;
   /* ① 分子电流：默认 / 大电流 / 翻转 */
-  for(const [iC,flip] of [[1.0,false],[3.0,false],[0.2,true]]){
-    state.iC=iC; state.rC=10; state.flip=flip;
+  for(const [iC,flip] of [[1.06,false],[3.0,false],[0.2,true]]){
+    state.iC=iC; state.rC=0.529; state.flip=flip;
     const bad=check('az='+az.toFixed(1)+' ①iC='+iC+(flip?'/翻转':''), grab('molecular'),'molecular');
     if(bad.length) fails.push('az='+az.toFixed(1)+' el='+el+' ① iC='+iC+(flip?'/flip':'')+' → '+bad.slice(0,2).join(' ; '));
   }
@@ -98,7 +98,7 @@ text=Otext; textScreen=Ots;
 ok('视觉：标签不重叠 / 不越界 / 不被信息卡压 / 不闯进插图（'+scenes+' 个画面 × '+labels+' 个标签）', fails.length===0, fails.slice(0,3).join(' ; '));
 R.push('DATA|视觉扫查|画面 '+scenes+' 个　标签 '+labels+' 个　最大重叠 '+(worst*100).toFixed(0)+'%（'+worstTag+'）');
 /* 恢复默认状态，别把页面留歪 */
-state.mode='molecular'; state.iC=1.0; state.rC=10; state.flip=false; state.seed=20261022;
+state.mode='molecular'; state.iC=1.06; state.rC=0.529; state.flip=false; state.seed=20261022;
 state.B0=50; state.t=1; state.g=1; state.anim=null;
 cam.az=0.62; cam.el=0.40; cam.zoom=1; cam.px=0; cam.py=0; needsRender=true;
 return R.join('\n')+'\nDONE';

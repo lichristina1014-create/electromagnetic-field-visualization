@@ -23,7 +23,7 @@ function restore(){
 {
   const fails=[]; let n=0;
   const combos=[];
-  for(const iC of [0.2,1.0,3.0]) for(const rC of [5,10,15]) for(const B0 of [5,50,100]){
+  for(const iC of [0.2,1.06,3.0]) for(const rC of [0.30,0.529,1.50]) for(const B0 of [5,50,100]){
     combos.push([iC,rC,B0,0]); combos.push([iC,rC,B0,0.5]); combos.push([iC,rC,B0,1]);
   }
   /* 确定性取 30 组（不要全跑：表构建 + 场线会拖慢） */
@@ -32,7 +32,7 @@ function restore(){
     n++;
     state.mode='poling'; state.iC=iC; state.rC=rC; state.B0=B0; state.t=t; state.g=animG(t); state.anim=null;
     const B0e=B0*state.g;
-    const mExp=iC*1e-6*Math.PI*Math.pow(rC*1e-10,2);
+    const mExp=iC*1e-3*Math.PI*Math.pow(rC*1e-10,2);
     if(!near(mMol(),mExp)) fails.push('m iC='+iC+' rC='+rC+' → '+mMol()+' ≠ '+mExp);
     const aExp=mExp*(B0e*1e-3)/(KB*T_TEMP);
     if(!near(aParam(B0e),aExp)) fails.push('a iC='+iC+' B0e='+B0e+' → '+aParam(B0e)+' ≠ '+aExp);
@@ -239,7 +239,7 @@ function restore(){
   const bpA=JSON.stringify(bpLines());
   state.iC=3.0;
   n++; if(JSON.stringify(bpLines())!==bpA) fails.push('B′ 线随 M 变了（应永久缓存）');
-  state.iC=1.0;
+  state.iC=1.06;
   group('⑥ 场线：B′ 闭合 / 轴段直线 / 纯外场竖直 / 总场初始朝上 / B′ 与 M 无关', n, fails);
 }
 
@@ -354,12 +354,12 @@ function scanDom(tag,fails){
     MODES.forEach(m=>{
       state.mode=m;
       Object.keys(state.show).forEach(k=>{ if(typeof state.show[k]==='boolean') state.show[k]=true; });
-      state.iC=3.0; state.rC=15; state.B0=100; state.t=0.45; state.g=animG(0.45);   /* 极端读数 */
+      state.iC=3.0; state.rC=1.50; state.B0=100; state.t=0.45; state.g=animG(0.45);   /* 极端读数 */
       buildScene(); drawOverlays();
       Object.keys(state.show).forEach(k=>{ if(typeof state.show[k]==='boolean') state.show[k]=false; });
       buildScene(); drawOverlays();
       Object.keys(state.show).forEach(k=>{ if(typeof state.show[k]==='boolean') state.show[k]=true; });
-      state.iC=1.0; state.rC=10; state.B0=50; state.t=1; state.g=1;
+      state.iC=1.06; state.rC=0.529; state.B0=50; state.t=1; state.g=1;
     });
   } finally { text=O.text; textScreen=O.textScreen; txt=O.txt; }
   R.push('DATA|⑩ 画布文本扫到的坏串数量|'+bad.length+(bad.length?('　例：'+bad.slice(0,4).join(' ‖ ')):''));
@@ -476,9 +476,9 @@ function scanDom(tag,fails){
   if(state.t!==1||state.g!==1) fails.push('poling 预设应把 t/g 设回 1/1，实为 '+state.t+'/'+state.g);
   if(state.anim!==null) fails.push('切页签后 anim 没停');
   if(state.cardTab!=='1') fails.push('cardTab 没复位');
-  state.mode='molecular'; state.iC=99; state.rC=1; state.flip=true;
+  state.mode='molecular'; state.iC=99; state.rC=1.2; state.flip=true;
   clickTab('molecular'); n++;
-  if(state.iC!==1.0||state.rC!==10||state.flip!==false) fails.push('molecular 预设没生效：'+state.iC+'/'+state.rC+'/'+state.flip);
+  if(state.iC!==1.06||state.rC!==R_BOHR||state.flip!==false) fails.push('molecular 预设没生效：'+state.iC+'/'+state.rC+'/'+state.flip);
   clickTab('nofield'); n++;
   if(state.mode!=='nofield') fails.push('切到 nofield 失败');
   clickTab('poling'); n++;
@@ -493,11 +493,14 @@ function scanDom(tag,fails){
   n++;
   if(!(sVis()>=0.5&&sVis()<=0.85)) fails.push('默认 s_视='+sVis()+' 不在 [0.5,0.85]（磁化会看不见/过饱和）');
   n++;
-  if(!(Mval()/1e3>=15&&Mval()/1e3<=30)) fails.push('默认 M='+(Mval()/1e3)+' kA/m 不在 [15,30]');
+  /* ⚠️ 区间按 v2（真实氢原子 m=1.00 µ_B、n=1e28/m³）的**物理上限**重标：
+     M_max = n·m = 92.7 kA/m ⇒ s=0.68 时 M≈64、B′≈80、µ_r≈2.6。
+     旧区间 [15,30]/[20,35]/[1.3,1.8] 是配 v1 假想环（m=0.34 µ_B）的，不再适用。 */
+  if(!(Mval()/1e3>=50&&Mval()/1e3<=80)) fails.push('默认 M='+(Mval()/1e3)+' kA/m 不在 [50,80]');
   n++;
-  if(!(BpMT()>=20&&BpMT()<=35)) fails.push('默认 B′='+BpMT()+' mT 不在 [20,35]（与 B₀=50 不同量级就没得看）');
+  if(!(BpMT()>=65&&BpMT()<=95)) fails.push('默认 B′='+BpMT()+' mT 不在 [65,95]（与 B₀=50 同量级才有得看）');
   n++;
-  if(!(muR()>=1.3&&muR()<=1.8)) fails.push('默认 µ_r='+muR()+' 不在 [1.3,1.8]');
+  if(!(muR()>=2.2&&muR()<=3.0)) fails.push('默认 µ_r='+muR()+' 不在 [2.2,3.0]');
   n++;
   if(!(sReal()>0&&sReal()<1e-4)) fails.push('默认真实取向度 L(a)='+sReal()+' 应在 (0,1e-4)（顺磁质诚实线）');
   n++;
