@@ -29,6 +29,8 @@ const EIAR_HEX= '#8E2418';         /* 涡流箭头（深绛红，压在发热色
 const COIL_HEX= '#E97132';         /* 线圈（橙） */
 const POT_HEX = '#7E8F9C';         /* 锅底金属（灰） */
 const HOT_HEX = '#D9452A';         /* 发热色 */
+/* 播放速度三档的显示名（值来自 phys.js 的 TV_SPEEDS，禁止在这里另写数值） */
+const SPD_NAME = { slow:'慢 6 s', normal:'正常 3 s', fast:'快 1.5 s' };
 
 /* 圆上的点（带 z，保证 .d 不是 NaN） */
 function ringPts(r,z,n=N_RING_PTS){
@@ -172,6 +174,7 @@ function drawWave(){
   if(!state.show.wave) return;
   const {x,y,w,h}=waveRect();
   crd(x,y,w,h);
+  const P=periodT();              /* 视觉周期（可切档）⇒ 波形条永远正好画 1 个周期 */
   const x0=x+12, x1=x+w-12;
   const yt=y+28, yb=y+h-20, zero=(yt+yb)/2, amp=(yb-yt)/2*0.98;
 
@@ -179,7 +182,7 @@ function drawWave(){
   const NP=90;
   ctx.save(); ctx.beginPath(); ctx.moveTo(x0,zero);
   for(let i=0;i<=NP;i++){
-    const tt=i/NP*T_VIS, px=x0+(x1-x0)*i/NP;
+    const tt=i/NP*P, px=x0+(x1-x0)*i/NP;
     const c=Math.cos(TH(tt));
     ctx.lineTo(px, zero-amp*0.62*Math.tanh(1.6*c*c));
   }
@@ -190,7 +193,7 @@ function drawWave(){
   const drawCurve=(fn,color,wid)=>{
     ctx.save(); ctx.beginPath();
     for(let i=0;i<=NP;i++){
-      const tt=i/NP*T_VIS, px=x0+(x1-x0)*i/NP;
+      const tt=i/NP*P, px=x0+(x1-x0)*i/NP;
       ctx.lineTo(px, zero-amp*fn(tt));
     }
     ctx.strokeStyle=color; ctx.lineWidth=wid; ctx.lineJoin='round'; ctx.stroke(); ctx.restore();
@@ -202,7 +205,7 @@ function drawWave(){
   ctx.save();
   ctx.strokeStyle='#C9D6DD'; ctx.lineWidth=0.8;
   ctx.beginPath(); ctx.moveTo(x0,zero); ctx.lineTo(x1,zero); ctx.stroke();
-  const cx=x0+(x1-x0)*(state.t/T_VIS);
+  const cx=x0+(x1-x0)*(state.t/P);
   ctx.strokeStyle='#7A8F9B'; ctx.setLineDash([3,3]);
   ctx.beginPath(); ctx.moveTo(cx,yt-4); ctx.lineTo(cx,yb+2); ctx.stroke();
   ctx.setLineDash([]);
@@ -329,13 +332,22 @@ function renderSliders(sec){
   sec.appendChild(h('<div class="ex-note" style="margin-top:6px">'+richHTML(MATS[state.mat].note)+'</div>'));
 
   sec.appendChild(h('<div class="slider-group-label" style="margin-top:10px">时间进程</div>'));
-  mkRange(sec,{k:'t',label:'时间 t',lw:96,wide:true,min:0,max:T_VIS,step:0.01,
+  /* ★ 播放速度三档：初版固定 1 s（涡流每秒掉头两次）被投诉"晃瞎眼" ⇒ 默认 3 s，且可切 */
+  sec.appendChild(h('<div class="slider-group-label g" style="margin-top:6px">播放速度（一个视觉周期多长）</div>'));
+  const spd=h('<div class="sub-chips"></div>').firstChild;
+  Object.keys(TV_SPEEDS).forEach(k=>{
+    const b=h('<button class="chip'+(state.tv===TV_SPEEDS[k]?' on':'')+'" data-spd="'+k+'">'+richHTML(SPD_NAME[k])+'</button>').firstChild;
+    b.onclick=()=>{ setSpeed(TV_SPEEDS[k]); renderPanel(); updateAll(); };
+    spd.appendChild(b);
+  });
+  sec.appendChild(spd);
+  mkRange(sec,{k:'t',label:'时间 t',lw:96,wide:true,min:0,max:periodT(),step:0.01,
     get:()=>state.t,set:v=>{state.playing=false; state.t=v;},fmt:v=>v.toFixed(2)+' s'});
   btnRow(sec,[
     {t:state.playing?'⏸ 暂停':'▶ 播放', on:!!state.playing, col:'acc',
       act:()=>{ playPause(); renderPanel(); }},
     {t:'⏭ 单步 1/12', on:false,
-      act:()=>{ state.playing=false; state.t=(state.t+T_VIS/12)%T_VIS; renderPanel(); updateAll(); }},
+      act:()=>{ state.playing=false; const P=periodT(); state.t=(state.t+P/12)%P; renderPanel(); updateAll(); }},
     {t:state.heating?'关火':'点火', on:state.heating, col:state.heating?'acc':'',
       act:()=>{ state.heating=!state.heating; renderPanel(); updateAll(); }},
     {t:'↺ t = 0', on:false,

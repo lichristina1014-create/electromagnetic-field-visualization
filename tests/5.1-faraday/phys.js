@@ -11,9 +11,13 @@
 
    ★★ 时间标定（★★ 本页最容易被投诉的一点）：
        真实 f = 1~40 kHz，肉眼完全跟不上（周期 25 µs ~ 1 ms）。
-       画面固定 1 个**视觉周期** T_VIS = 1.0 s ⇒ 慢放倍数 = f·T_VIS（读数如实显示）。
-       相位 θ = 2π·t/T_VIS，但 dB/dt 用**真实**角频率 ω = 2πf 计算
+       画面固定 1 个**视觉周期** tv ⇒ 慢放倍数 = f·tv（读数如实显示）。
+       相位 θ = 2π·t/tv，但 dB/dt 用**真实**角频率 ω = 2πf 计算
        ⇒ 读数（T/s / V / W）全是真实量级，只有"时间进度条"被拉长。
+       ⚠️⚠️ tv 从 1 s 起（第一版）：涡流箭头**每秒掉头两次**（2 Hz 频闪）× 近 30 个箭头
+       ⇒ 用户原话"转的也太快了，把我的眼都晃瞎了"。现改为**可切三档**、默认 3 s：
+            慢 6 s / 正常 3 s / 快 1.5 s（快 档也低于初版的 2 Hz 频闪）。
+       注意：tv 只影响"看得多慢"，不影响任何读数 —— slowX 由 f·tv 现算，绝不留死值。
 
    ★★ 物理（匀强 B 限在 r<R_COIL 的圆柱内，方向 ẑ）：
        E_φ(r) = −(r/2)·dB/dt          （r <  R_COIL）
@@ -37,7 +41,9 @@ const N_RING_PTS = 96;         /* 圆的离散段数 */
 const EDDY_R  = [0.030, 0.055, 0.080, 0.106];   /* 涡流环采样半径 m */
 
 /* ============================== 时间标定 ============================== */
-const T_VIS = 1.0;             /* 视觉周期 s（固定 ⇒ 慢放倍数 = f·T_VIS） */
+/* 视觉周期（s）：三档。慢放倍数 = f·tv 现算 ⇒ 改档不会让读数说谎。 */
+const TV_SPEEDS = { slow:6.0, normal:3.0, fast:1.5 };
+const T_VIS = TV_SPEEDS.normal;   /* 默认视觉周期 s */
 const F_NOM = 25000, B_NOM = 0.018, P_NOM = 1800;
 
 /* ============================== 热模型 ============================== */
@@ -55,7 +61,8 @@ const MATS = {
 /* ============================== 状态 ============================== */
 const state = {
   playing:true,
-  t:0,                         /* 视觉时间 [0, T_VIS) */
+  t:0,                         /* 视觉时间 [0, tv) */
+  tv:T_VIS,                    /* 视觉周期 s（慢 6 / 正常 3 / 快 1.5，见 TV_SPEEDS） */
   B0:0.018,                    /* 磁感应强度幅值 T */
   fHz:25000,                   /* 真实频率 Hz */
   rPot:R_POT,                  /* 锅底半径 m */
@@ -79,14 +86,24 @@ function clampState(){
   state.fHz=cl(state.fHz,F_RANGE[0],F_RANGE[1]);
   state.rPot=cl(state.rPot,R_POT_RANGE[0],R_POT_RANGE[1]);
   state.temp=cl(state.temp,T_AMB,T_MAX);
-  state.t=((state.t%T_VIS)+T_VIS)%T_VIS;
+  /* tv 只允许取三档之一（防 localStorage / 外部脚本塞进 0 或负数 ⇒ TH 除零） */
+  if(!(state.tv>0) || !isFinite(state.tv)) state.tv=T_VIS;
+  const P=periodT();
+  state.t=((state.t%P)+P)%P;
   if(!MATS[state.mat]) state.mat='steel';
   return state;
 }
-function periodT(){ return T_VIS; }
+function periodT(){ return state.tv; }
+/* 切档时**保持相位**（t/tv 不变）⇒ 画面不跳，只改"跑多快" */
+function setSpeed(tv){
+  const P=periodT(), ph=P>0?state.t/P:0;
+  state.tv=tv>0?tv:T_VIS;
+  state.t=ph*periodT();
+  return state.tv;
+}
 
 /* ============================== 物理量 ============================== */
-function TH(t){ return 2*Math.PI*(((t%T_VIS)+T_VIS)%T_VIS)/T_VIS; }   /* 视觉相位 */
+function TH(t){ const P=periodT(); return 2*Math.PI*(((t%P)+P)%P)/P; }   /* 视觉相位 */
 function OM(){ return 2*Math.PI*state.fHz; }                          /* 真实角频率 */
 function Bt(t){ return state.B0*Math.sin(TH(t)); }                    /* T */
 function dBdt(t){ return state.B0*OM()*Math.cos(TH(t)); }             /* T/s（真实） */
@@ -107,7 +124,7 @@ function potPower(){
   const a=state.fHz/F_NOM, b=state.B0/B_NOM, c=rEff()/R_COIL;
   return P_NOM*matK()*a*a*b*b*c*c*c*c;
 }
-function slowX(){ return state.fHz*T_VIS; }          /* 慢放倍数 */
+function slowX(){ return state.fHz*periodT(); }      /* 慢放倍数（随档位现算，不留死值） */
 
 /* 温度积分（显式欧拉，dt ≤ 0.05 ⇒ τ=15 s 时步长安全） */
 function stepTemp(dt){

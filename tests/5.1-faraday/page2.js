@@ -103,7 +103,8 @@ function tick(ts){
     const dt=_lastT?Math.min(0.05,(ts-_lastT)/1000):0.016; _lastT=ts||0;
     if(state.playing){
       state.t+=dt;
-      if(state.t>=T_VIS) state.t-=T_VIS;
+      const P=periodT();            /* 视觉周期随时可切档 ⇒ 每帧现取，别缓存 */
+      if(state.t>=P) state.t-=P;
       state.flow+=emfAt(rEff(),state.t)*K_FLOW*dt;   /* 涡流跑动 ∝ ℰ（负号=换向） */
       if(state.flow>1e6) state.flow%=(2*Math.PI);
       stepTemp(dt);                                   /* 演示时间升温（1 s ≈ 真实 40 µs，明示慢放） */

@@ -66,7 +66,7 @@ for(const d of dupCheck){
   if(n!==1) throw new Error('❌ 标识符 '+d+' 声明了 '+n+' 次（应恰好 1 次）');
 }
 const ENGINE_ONLY=['screenDot','hexA','CARD_X','CARD_Y','CARD_W','camU','vcross','D2R','prims','drawAxes','setupCamera','vdot','vmul','vadd'];
-const OWN=['clampState','EiAt','emfAt','fluxAt','potPower','stepTemp','slowX','matK','rEff','Bt','dBdt','playPause'];
+const OWN=['clampState','EiAt','emfAt','fluxAt','potPower','stepTemp','slowX','matK','rEff','Bt','dBdt','playPause','periodT','setSpeed','TV_SPEEDS','SPD_NAME'];
 const wordRe=s=>new RegExp('(?:^|[^A-Za-z0-9_$])'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:[^A-Za-z0-9_$]|$)');
 for(const need of ENGINE_ONLY){
   if(!wordRe(need).test(engine)) throw new Error('❌ 引擎段里找不到 '+need);

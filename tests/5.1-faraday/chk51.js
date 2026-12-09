@@ -15,7 +15,7 @@ const NOM=()=>{ state.B0=B_NOM; state.fHz=F_NOM; state.rPot=R_POT; state.mat='st
 {
   const fails=[]; let n=0;
   NOM();
-  for(const t of [0.13, 0.40, 0.75]){
+  for(const t of [periodT()*0.13, periodT()*0.40, periodT()*0.75]){
     n++; { const r=R_COIL*0.5, E=EiAt(r,t), w=-0.5*r*dBdt(t);
       if(!near(E,w,1e-12)) fails.push('区内 E_i 错 @t='+t); }
     n++; { const r=R_COIL*2.2, E=EiAt(r,t), w=-0.5*R_COIL*R_COIL/r*dBdt(t);
@@ -35,9 +35,9 @@ const NOM=()=>{ state.B0=B_NOM; state.fHz=F_NOM; state.rPot=R_POT; state.mat='st
   NOM();
   /* ⚠️ 本页时间被慢放：t 是**视觉时间**，真实时间 = t/slowX()
      ⇒ dΦ/dt(真实) = dΦ/dt(视觉) × slowX()。这条关系本身就是标定的自检。 */
-  R.push('DATA|② 慢放倍数 slowX|'+slowX().toFixed(0)+'（f='+(state.fHz/1000).toFixed(1)+' kHz × T_VIS='+T_VIS+' s）');
+  R.push('DATA|② 慢放倍数 slowX|'+slowX().toFixed(0)+'（f='+(state.fHz/1000).toFixed(1)+' kHz × 视觉周期 '+periodT()+' s）');
   for(const r of [0.03, 0.085, 0.11]){
-    for(const t of [0.10, 0.31, 0.60]){
+    for(const t of [periodT()*0.10, periodT()*0.31, periodT()*0.60]){
       n++; const hh=1e-6;
       const dPhiVis=(fluxAt(r,t+hh)-fluxAt(r,t-hh))/(2*hh);
       if(!near(emfAt(r,t), -dPhiVis*slowX(), 1e-6)) fails.push('ℰ≠−dΦ/dt @r='+r+',t='+t);
@@ -52,12 +52,13 @@ const NOM=()=>{ state.B0=B_NOM; state.fHz=F_NOM; state.rPot=R_POT; state.mat='st
 {
   const fails=[]; let n=0;
   NOM();
-  n++; state.t=0.10; if(!(dBdt(state.t)>0 && EiAt(0.05,state.t)<0)) fails.push('dB/dt>0 时 E_φ 应<0');
-  n++; state.t=0.60; if(!(dBdt(state.t)<0 && EiAt(0.05,state.t)>0)) fails.push('dB/dt<0 时 E_φ 应>0');
-  n++; if(!(Math.sign(emfAt(0.10,0.10))===-Math.sign(dBdt(0.10)))) fails.push('ℰ 与 dB/dt 不反号');
+  const P=periodT();
+  n++; state.t=P*0.10; if(!(dBdt(state.t)>0 && EiAt(0.05,state.t)<0)) fails.push('dB/dt>0 时 E_φ 应<0');
+  n++; state.t=P*0.62; if(!(dBdt(state.t)<0 && EiAt(0.05,state.t)>0)) fails.push('dB/dt<0 时 E_φ 应>0');
+  n++; if(!(Math.sign(emfAt(0.10,P*0.10))===-Math.sign(dBdt(P*0.10)))) fails.push('ℰ 与 dB/dt 不反号');
   /* ★ 波形条能看懂的关键：B 峰值处 dB/dt=0，B 过零处 dB/dt 最大（错开 1/4 周期） */
-  n++; if(!near(Bt(0.25), state.B0, 1e-9)) fails.push('B 峰值应出现在 t=T/4');
-  n++; if(!near(dBdt(0.25), 0, 1e-9)) fails.push('B 峰值处 dB/dt 应为 0');
+  n++; if(!near(Bt(P/4), state.B0, 1e-9)) fails.push('B 峰值应出现在 t=T/4');
+  n++; if(!near(dBdt(P/4), 0, 1e-9)) fails.push('B 峰值处 dB/dt 应为 0');
   n++; if(!near(Bt(0), 0, 1e-9)) fails.push('B 应在 t=0 过零');
   n++; if(!(Math.abs(dBdt(0))>0.99*state.B0*OM())) fails.push('B 过零处 dB/dt 应取最大值');
   n++; state.t=0;
@@ -72,7 +73,7 @@ const NOM=()=>{ state.B0=B_NOM; state.fHz=F_NOM; state.rPot=R_POT; state.mat='st
   state.fHz=10; clampState(); n++; if(state.fHz!==F_RANGE[0]) fails.push('f 下限没钳');
   state.fHz=9e9; clampState();n++; if(state.fHz!==F_RANGE[1]) fails.push('f 上限没钳');
   state.rPot=0; clampState(); n++; if(state.rPot!==R_POT_RANGE[0]) fails.push('rPot 下限没钳');
-  state.t=-1; clampState();   n++; if(state.t<0||state.t>=T_VIS) fails.push('t 没折回视觉周期');
+  state.t=-1; clampState();   n++; if(state.t<0||state.t>=periodT()) fails.push('t 没折回视觉周期');
   NOM();
   const e1=Math.abs(emfAt(0.07,0));
   state.fHz=F_NOM*2; const e2=Math.abs(emfAt(0.07,0));
@@ -80,8 +81,8 @@ const NOM=()=>{ state.B0=B_NOM; state.fHz=F_NOM; state.rPot=R_POT; state.mat='st
   state.fHz=F_NOM; state.B0=B_NOM*2; const e3=Math.abs(emfAt(0.07,0));
   n++; if(!near(e3/e1,2,1e-9)) fails.push('B₀ 加倍 ℰ 峰值应加倍');
   NOM();
-  n++; if(!near(Math.abs(emfAt(R_POT,0.25)), Math.abs(emfAt(R_COIL,0.25)), 1e-12)) fails.push('锅底大于线圈时 ℰ 应饱和');
-  n++; if(!near(Math.abs(emfAt(R_COIL*0.5,0.25)), Math.abs(emfAt(R_COIL,0.25))/4, 1e-9)) fails.push('锅底小于线圈时 ℰ 应 ∝ r²');
+  n++; if(!near(Math.abs(emfAt(R_POT,periodT()/4)), Math.abs(emfAt(R_COIL,periodT()/4)), 1e-12)) fails.push('锅底大于线圈时 ℰ 应饱和');
+  n++; if(!near(Math.abs(emfAt(R_COIL*0.5,periodT()/4)), Math.abs(emfAt(R_COIL,periodT()/4))/4, 1e-9)) fails.push('锅底小于线圈时 ℰ 应 ∝ r²');
   group('④ 钳制 + f/B₀ 对 ℰ 的影响 + 锅径与线圈的饱和关系', n, fails);
 }
 
@@ -252,6 +253,44 @@ const CONT=['.frm','.ex-body','.ex-note','.card-body','#legend','.coord-strip','
   n++; if(cv.right>card.right+1) fails.push('画布越出卡片');
   n++; if(cv.height<WAVE_H+240) fails.push('画布太矮，波形条会压住场景');
   group('⑭ 画布未被裁、数据条在卡片内', n, fails);
+}
+
+/* ============ ⑯ 播放速度三档（初版固定 1 s 被投诉"晃瞎眼"） ============ */
+{
+  const fails=[]; let n=0;
+  const near2=(a,b,eps)=>{eps=eps==null?1e-9:eps; return Math.abs(a-b)<=eps*Math.max(1,Math.abs(a),Math.abs(b));};
+  state.playing=false; setSpeed(TV_SPEEDS.normal); state.t=0;
+  n++; if(!near2(periodT(),3.0)) fails.push('默认视觉周期应为 3 s，实为 '+periodT());
+  /* 三档都要：周期对、相位周期对、慢放倍数 = f·tv（读数不许是死值） */
+  for(const k of Object.keys(TV_SPEEDS)){
+    const tv=TV_SPEEDS[k];
+    n++; setSpeed(tv);
+    if(!near2(periodT(),tv)) fails.push(k+' 档周期 '+periodT()+' ≠ '+tv);
+    n++; if(!near2(slowX(), state.fHz*tv, 1e-12)) fails.push(k+' 档 slowX='+slowX()+' ≠ f·tv');
+    n++; { const TH0=Math.abs(TH(0)); const THp=Math.abs(TH(tv)%(2*Math.PI));
+           if(TH0>1e-12||THp>1e-9) fails.push(k+' 档 TH 不是以 tv 为周期（TH(tv)='+THp+'）'); }
+    n++; { const mid=TH(tv/2); if(Math.abs(Math.abs(mid)-Math.PI)>1e-9) fails.push(k+' 档 TH(tv/2) 应为 π'); }
+  }
+  /* 切档必须**保持相位**（画面不跳，只改跑多快） */
+  n++; { setSpeed(TV_SPEEDS.normal); state.t=periodT()*0.25;
+         const ph0=state.t/periodT(); setSpeed(TV_SPEEDS.slow);
+         if(!near2(state.t/periodT(), ph0, 1e-9)) fails.push('切档没保住相位'); }
+  /* tv 被塞成 0/负数 ⇒ clampState 必须兜回默认（否则 TH 除零 ⇒ 整页 NaN） */
+  n++; { state.tv=0; clampState(); if(!near2(state.tv, T_VIS)) fails.push('tv=0 没兜回默认'); }
+  n++; { state.tv=-5; clampState(); if(!(state.tv>0)) fails.push('tv 负数没兜回'); }
+  /* UI：t 滑块的 max 必须跟着档位重建（否则慢档只能在 3 s 内拖） */
+  n++; { setSpeed(TV_SPEEDS.slow); renderPanel(); updateAll();
+         const el=document.getElementById('s_t');
+         if(!el) fails.push('找不到 t 滑块');
+         else if(!near2(parseFloat(el.max), TV_SPEEDS.slow)) fails.push('慢档 t 滑块 max='+el.max+' ≠ '+TV_SPEEDS.slow); }
+  /* 单步 = 周期的 1/12 */
+  n++; { setSpeed(TV_SPEEDS.slow); state.t=0; state.playing=false;
+         document.querySelectorAll('#panel .chip').forEach(el2=>{ if(/单步/.test(el2.innerText||'')) el2.click(); });
+         if(!near2(state.t, TV_SPEEDS.slow/12, 1e-6)) fails.push('单步应推进 tv/12，实为 '+state.t); }
+  setSpeed(TV_SPEEDS.normal); state.t=0; renderPanel(); updateAll();
+  group('⑯ 播放速度三档（周期 / 慢放倍数 / 相位保持 / 兜底 / 滑块 max / 单步）', n, fails);
+  R.push('DATA|⑯ 速度档位|慢 '+TV_SPEEDS.slow+' s｜正常 '+TV_SPEEDS.normal+' s｜快 '+TV_SPEEDS.fast+' s'+
+    '（默认 '+T_VIS+' s ⇒ 25 kHz 时慢放 ×'+Math.round(25000*T_VIS/1000)+'k）');
 }
 
 /* ============ ⑮ tick 主循环真的在跑（播放推进 t / 涡流 / 温度） ============ */
