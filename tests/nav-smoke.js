@@ -1,8 +1,8 @@
-/* 全站导航冒烟：19 项、active 唯一、就绪项都有 href（本页除外）、4.1 指向真页 */
+/* 全站导航冒烟：21 项、active 唯一、就绪项都有 href（本页除外）、4.1 指向真页 */
 (async()=>{
   const R=[]; const T=(n,c,i)=>R.push((c?'PASS':'FAIL')+'|'+n+'|'+(i==null?'':i));
   const items=Array.from(document.querySelectorAll('#nav .nav-item'));
-  T('nav 19 项', items.length===19, items.length);
+  T('nav 21 项', items.length===21, items.length);
   const act=items.filter(e=>e.classList.contains('active'));
   T('active 唯一', act.length===1, act.length);
   const title=(act[0]&&act[0].textContent||'').trim().replace(/\s+/g,' ');
