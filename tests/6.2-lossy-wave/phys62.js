@@ -1,28 +1,30 @@
 /* ============================================================================
    6.2 损耗媒质中的均匀平面波 —— 物理模型与几何（引擎段与 5.8 / 6.1 同源）
    ----------------------------------------------------------------------------
-   ★★ 本页的教学主线（对应用户给的"导电媒质中的场"参考图）：
-       损耗媒质里等效介电常数变复数 ε̃ = ε − jσ/ω，波数跟着变复数
-       k̃ = β − jα，解变成
-           E_x = E_xm·e^(−αz)·cos(ωt − βz + φ_x)
-       ★ 振幅项 E_xm·e^(−αz)：沿传播方向按**指数规律衰减**（α：衰减常数）
-       ★ 相位项 ωt − βz + φ_x：β 是相位常数，决定波长与相速度
-       本页的核心交互：**α 滑块直接控制衰减常数** —— α 越大，红蓝波形沿 +x
-       衰减得越快（虚线包络 ±e^(−αx) 实时收拢）；α = 0 时退化为 6.1 的理想介质。
+   ★★ 本页的教学主线（2026-12-14 改版，用户设计稿：**良导体 · 趋肤效应**）：
+       良导体（σ ≫ ωε）里 α ≈ β ≈ √(πfμσ)，波一进导体就按 e^(−αz) 急剧衰减，
+       振幅降到 1/e 的距离就是**趋肤深度** δ = 1/α。
+       ★ **α 总滑块**直接控制衰减常数；**频率 / 相对磁导率 / 电导率**三个物性
+       控件与 α **双向联动**：物性变化 ⇒ α 跟着变（α=√(πfμσ)）；
+       拖 α ⇒ 反解 σ（保持 f、μ_r 不变）。
+       ε_r = 1 固定。
 
-   ★★ 物理（μ_r=1，以无耗波数 β₀ = (ω/c)·√ε_r 为基准）：
-       给定 α（滑块直接控制），由 k̃² = ω²με̃ 的实部约束 β² − α² = β₀²：
-         β   = √(β₀² + α²)              （相位常数，略大于 β₀）
-         tanδ = 2αβ/(β²−α²) = 2αβ/β₀²   （等效损耗角正切）
-         |η| = η₀/√ε_r · (1+tanδ²)^(−1/4)   （波阻抗的模，Ω）
-         φ_η = ½·atan(tanδ)              （@{H} 滞后 @{E} 的相位）
-         δ   = 1/α                        （穿透深度：振幅降到 1/e ≈ 36.8% 的距离）
-       E_y = E₀·e^(−αx)·cos(ωt−βx)，H_z = (E₀/|η|)·e^(−αx)·cos(ωt−βx−φ_η)
-       S_avg(x) = E₀²·e^(−2αx)/(2|η|)·cos(φ_η)   （能量沿程被介质吸收）
-       α = 0 ⇒ β=β₀、tanδ=0、φ_η=0、η=η₀/√ε_r —— 全部退化为理想介质（6.1）。
+   ★★ 物理（良导体近似，μ = μ₀·μ_r，ε_r=1）：
+       α = β = √(πfμσ)          （衰减常数 = 相位常数）
+       δ = 1/α = √(2/(ωμσ))      （趋肤深度）
+       |η| = √(ωμ/σ)，φ_η = 45°  （@{H} 恒滞后 @{E} 45°——良导体标志）
+       良导体判据：tanδ = σ/(ωε₀) ≫ 1（信息卡如实显示，不满足时给出提示）
+       E_y = E₀·e^(−αx)·cos(ωt−βx)，H_z = (E₀/|η|)·e^(−αx)·cos(ωt−βx−45°)
+       S_avg(x) = E₀²·e^(−2αx)/(2|η|)·cos45°   （能量沿程被导体吃掉）
+
+   ★ 双向联动（本页的交互地基）：
+       alphaFromProps() = √(πfμσ)  —— f / μ_r / σ 任一变化后重算 α
+       sigmaFromAlpha(a) = a²/(πfμ) —— 拖 α 滑块时反解 σ（σ 滑块跟着动）
+       两个方向都走 clampState() 钳制，set() 返回**生效值**回写滑块。
 
    ★ 显示映射与 5.8/6.1 一致：波列世界长度 1.1 ≡ 真实 9 m；
      动画用显示角速度 OM_D=1.2 rad/s，读数一律按真实 f 算。
+     ⚠️ 良导体里 λ=2π/α：α 小时波长长（9 m 里看不出一个完整波）——如实呈现。
    ============================================================================ */
 
 /* ============================== 几何尺度 ============================== */
@@ -39,41 +41,52 @@ const state = {
   showReadout:true,
   autoRotate:false,
   cardTab:'1',
-  freqIdx:1,                     /* 0/1/2 → 100/200/400 MHz */
-  epsr:1,                        /* 相对介电常数 1..9（μ_r=1） */
-  alphaNp:0.12,                  /* ★ 衰减常数 α（Np/m），本页主控件 */
+  freqIdx:1,                     /* 0/1/2 → 50 Hz / 1 kHz / 1 MHz */
+  mur:10,                        /* 相对磁导率 1..1000（对数滑块） */
+  sigma:2,                       /* 电导率 S/m（对数滑块 1e-3..100） */
+  alphaNp:0.28,                  /* ★ 衰减常数 α（Np/m），总滑块（与物性双向联动） */
   playing:true,
   t:0,                           /* 显示时间 s（∈[0,T_D]） */
   /* ⚠️⚠️ 键必须与 SHOW_ITEMS（page1.js）逐字对齐 */
   show:{ eArr:true, hArr:true, wave:true, env:true, skin:true, sVec:true, phase:true, prop:true, triad:true },
 };
-const EPSR_RANGE=[1,9];
-const FREQS=[100,200,400];       /* MHz */
+const FREQS=[50,1e3,1e6];        /* Hz：工频 / 音频 / 射频 */
+const FREQ_LAB=['50 Hz','1 kHz','1 MHz'];
 const ALPHA_RANGE=[0,0.6];       /* α 滑块量程（Np/m）：0.6 ⇒ 9 m 处只剩 ~0.5% */
+const MUR_RANGE=[1,1000];
+const SIG_RANGE=[1e-3,100];
 
 function clampState(){
   state.freqIdx=Math.max(0,Math.min(2,Math.round(state.freqIdx)));
-  state.epsr=Math.max(EPSR_RANGE[0],Math.min(EPSR_RANGE[1],Math.round(state.epsr)));
+  state.mur=Math.max(MUR_RANGE[0],Math.min(MUR_RANGE[1],state.mur));
+  state.sigma=Math.max(SIG_RANGE[0],Math.min(SIG_RANGE[1],state.sigma));
   state.alphaNp=Math.max(ALPHA_RANGE[0],Math.min(ALPHA_RANGE[1],Math.round(state.alphaNp*100)/100));
   state.t=((state.t%T_D)+T_D)%T_D;
   return state;
 }
 
-/* ============================== 平面波物理量（损耗媒质） ============================== */
-const C0=3e8, ETA0=376.73, E0=1.0;    /* E₀ = 1 V/m */
-function freqHz(){ return FREQS[state.freqIdx]*1e6; }
-/* ★ α 由滑块直接给定；β、tanδ、|η|、φ_η、δ 全部由 α 与 β₀ 严格推出 */
+/* ============================== 平面波物理量（良导体近似，ε_r=1） ============================== */
+const C0=3e8, ETA0=376.73, E0=1.0, MU0=4*Math.PI*1e-7, EPS0=8.854187817e-12;
+function freqHz(){ return FREQS[state.freqIdx]; }
+/* ★ 物性 → α（f / μ_r / σ 变化后调用） */
+function alphaFromProps(){
+  return Math.sqrt(Math.PI*freqHz()*MU0*state.mur*state.sigma);
+}
+/* ★ α → σ（拖 α 滑块时反解，保持 f / μ_r 不变） */
+function sigmaFromAlpha(a){
+  return a*a/(Math.PI*freqHz()*MU0*state.mur);
+}
 function waveParams(){
-  const om=2*Math.PI*freqHz(), er=state.epsr;
-  const b0=om/C0*Math.sqrt(er);                       /* 无耗波数（基准） */
+  const f=freqHz(), om=2*Math.PI*f, mu=MU0*state.mur;
   const alpha=state.alphaNp;
-  const beta=Math.sqrt(b0*b0+alpha*alpha);            /* β²−α² = β₀² */
-  const tand=(b0>1e-30) ? 2*alpha*beta/(b0*b0) : 0;   /* 等效损耗角正切 */
-  const A=Math.sqrt(1+tand*tand);
-  const eta=ETA0/Math.sqrt(er)*Math.pow(A,-0.25);     /* 波阻抗的模 */
-  const phiEta=0.5*Math.atan(tand);                   /* H 滞后 E 的相位 */
-  return {om, k:beta, alpha, b0, tand, v:om/beta, lam:2*Math.PI/beta, eta, phiEta,
-          delta: alpha>1e-30 ? 1/alpha : Infinity};
+  const beta=alpha;                                       /* 良导体近似 α≈β */
+  return {om, f, mu, k:beta, alpha, sigma:state.sigma, mur:state.mur,
+    v:    beta>1e-30 ? om/beta : Infinity,
+    lam:  beta>1e-30 ? 2*Math.PI/beta : Infinity,
+    eta:  Math.sqrt(om*mu/state.sigma),                   /* |η|=√(ωμ/σ) */
+    phiEta: Math.PI/4,                                    /* H 恒滞后 45° */
+    delta: alpha>1e-30 ? 1/alpha : Infinity,
+    tand: state.sigma/(om*EPS0)};                         /* 良导体判据 σ/(ωε₀) */
 }
 /* 世界坐标里的波数与衰减常数（相位 = OM_D·t − kWorld·xRel，xRel = x−X0） */
 function kWorld(){ return waveParams().k*W2R; }
@@ -99,8 +112,11 @@ function sAvg(x){
   return E0*E0*Math.exp(-2*p.alpha*xr)/(2*p.eta)*Math.cos(p.phiEta);
 }
 /* 显示比例（线性 + 上下限钳制，学 2.1 的 LE）：
-   E₀=1 ⇒ E 箭头最长 0.16；H 基准（ε_r=1 无耗）≈0.13 */
+   E₀=1 ⇒ E 箭头最长 0.16；
+   ⚠️ 良导体 |η|~0.01~10 Ω ⇒ H=E/η 数值巨大 ⇒ H 显示比例必须随 η 自适应，
+      让源面 H 峰值与 E 峰值同量级（视觉可比；η 的真实读数在信息卡/数据条） */
 const LE_K=0.16, LE_MIN=0.012, LE_MAX=0.20;
-const LH_K=50,   LH_MIN=0.012, LH_MAX=0.24;
-const LS_K=45;                   /* S = E·H（W/m² 量级 1e-3） ⇒ 最长 ~0.12 */
+const LH_MIN=0.012, LH_MAX=0.24;
+function lhK(){ return 0.133*waveParams().eta; }   /* 使源面 H 峰值显示 ≈0.133 */
+const LS_K=45;
 function clampLen(v,lo,hi){ return Math.max(lo,Math.min(hi,v)); }

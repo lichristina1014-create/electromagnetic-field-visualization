@@ -4,32 +4,30 @@
    ★ 三张讲解卡对应参考图：损耗从哪里来 → α 控制衰减 → 不再同相（复数 η̃）。
    ============================================================================ */
 const CARDS=[
-  {k:'1',tab:'1. 损耗从哪里来',cls:'c1',body:
-    '损耗媒质（导电媒质）里 σ ≠ 0，<b>传导电流 σ@{E} 与位移电流 jωε@{E} 并存</b>：'+
-    '<div class="frm">∇×@{H} = σ@{E} + jωε@{E} = jω·ε̃·@{E}，　ε̃ = ε − jσ/ω（<b>复数</b>）</div>'+
-    '<ul><li>等效介电常数 ε̃ 变复数 ⇒ 波数跟着变复数：k̃ = ω√(με̃) = <b>β − jα</b></li>'+
-    '<li>传导电流让电磁能量就地变成焦耳热 —— 这就是"损耗"的物理来源</li>'+
-    '<li>σ/ωε（= tanδ）越大，传导电流占比越高，损耗越重</li></ul>'+
-    '<div class="ex-note">⟶ 对照 6.1 第①步：理想介质 σ=0、ε̃=ε 是实数，k 也是实数 —— 只移相、不衰减。'+
-    '本页从"实数 ε"到"复数 ε̃"的一小步，换来了衰减与相位差两大变化。</div>'},
-  {k:'2',tab:'2. α：衰减常数',cls:'c3',body:
-    '把 k̃ = β − jα 代回行波解，指数拆成两项：'+
-    '<div class="frm">E_x = E_xm·e^(−αz)·e^(−jβz+jφ_x)<br>E_x(z,t) = E_xm·e^(−αz)·cos(ωt − βz + φ_x)</div>'+
-    '<ul><li><b>振幅项 E_xm·e^(−αz)</b>：沿传播方向按<b>指数规律</b>衰减 —— 画布上的深红虚线包络</li>'+
-    '<li><b>相位项 ωt−βz+φ_x</b>：β 是相位常数，决定波长 λ=2π/β 与相速度 v=ω/β</li>'+
-    '<li><b>穿透深度 δ = 1/α</b>：振幅降到 1/e ≈ 36.8% 的传播距离（琥珀竖线），'+
-    'α 越大 δ 越短、波"进不去"</li></ul>'+
-    '<div class="ex-note">🔑 拖 α 滑块：包络实时收拢、δ 标记前移；α=0 时包络变平线，'+
-    '退回理想介质 —— 衰减程度完全由 α 一个旋钮控制。</div>'},
-  {k:'3',tab:'3. 不再同相：复数 η̃',cls:'c4',body:
-    '波阻抗也跟着变复数：'+
-    '<div class="frm">η̃ = √(μ/ε̃) = |η|·e^(jφ_η)，　φ_η = ½·atan(tanδ)</div>'+
-    '<ul><li>@{H} = (1/η̃)·@{e}_z×@{E} ⇒ <b>@{H} 比 @{E} 滞后 φ_η</b>：蓝波峰比红波峰错后一点（α 越大越明显）</li>'+
-    '<li>平均能流 S_avg = E₀²·e^(−2αx)/(2|η|)·cosφ_η：既按 e^(−2αx) 衰减，'+
-    '又被 cosφ_η 打折 —— 相位差也在"吃"能量</li>'+
-    '<li>良导体极限（σ≫ωε）：α≈β≈√(πfμσ)，φ_η→45°，δ 极薄 —— 这就是趋肤效应</li></ul>'+
-    '<div class="ex-note">⟶ 数据条同时给源面与末端的 S_avg：两者的比值就是 e^(−2α·9m)，'+
-    '能量沿程被介质吸收的直接证据。</div>'},
+  {k:'1',tab:'1. 良导体与趋肤效应',cls:'c1',body:
+    '良导体里传导电流远大于位移电流（<b>σ ≫ ωε</b>），波数近似为：'+
+    '<div class="frm">k̃ ≈ (1−j)·√(πfμσ)　⇒　<b>α = β = √(πfμσ)</b></div>'+
+    '<ul><li>波一进导体就按 <b>e^(−αz)</b> 急剧衰减 —— 深红虚线包络实时收拢</li>'+
+    '<li>传导电流把电磁能量就地变成焦耳热，这就是"损耗"的来源</li>'+
+    '<li>信息卡里的 <b>tanδ = σ/(ωε₀)</b> 是良导体判据：≫1 才算成立（本页默认参数 ≫1）</li></ul>'+
+    '<div class="ex-note">⟶ 对照 6.1：理想介质 σ=0、k 是实数，只移相不衰减；'+
+    '良导体是另一个极端 —— α 和 β 一样大，衰减与相位"捆绑"。</div>'},
+  {k:'2',tab:'2. 趋肤深度 δ',cls:'c3',body:
+    '振幅降到 1/e ≈ 36.8% 的传播距离叫<b>趋肤深度</b>：'+
+    '<div class="frm">δ = 1/α = √(2/(ωμσ))</div>'+
+    '<ul><li><b>f ↑、μ_r ↑、σ ↑ ⇒ δ ↓</b>：频率越高、磁导率越大、导电越好，波越"进不去"</li>'+
+    '<li>例：铜在 1 MHz 下 δ ≈ 66 µm —— 高频电流只走导体表面一薄层（趋肤效应）</li>'+
+    '<li>画布上琥珀色尺寸线就是 δ：拖 α 或物性控件，它实时伸缩</li></ul>'+
+    '<div class="ex-note">🔑 这正是屏蔽罩、同轴电缆要用良导体的原因：'+
+    '电磁波在良导体里走不了多远就被"吃掉"了。</div>'},
+  {k:'3',tab:'3. α 总控 × 物性联动',cls:'c4',body:
+    '本页四个控件是<b>双向联动</b>的，对应同一个物理关系 α = √(πfμσ)：'+
+    '<div class="frm">拖 f / μ_r / σ　⇒　α 滑块跟着动（正解）<br>拖 α 滑块　⇒　反解出 σ（f、μ_r 不动）</div>'+
+    '<ul><li>想知道"材料变了衰减怎么变" ⇒ 拖 μ_r / σ</li>'+
+    '<li>想知道"多强的损耗对应什么材料" ⇒ 拖 α，看 σ 被反解到多少</li>'+
+    '<li>良导体里 <b>@{H} 恒滞后 @{E} 45°</b>（η̃ = (1+j)·√(πfμ/σ)）—— 蓝波峰比红波峰错后 1/8 周期</li>'+
+    '<li>能量按 e^(−2αx) 衰减：S_avg（末端/源面）= e^(−2α·9m)</li></ul>'+
+    '<div class="ex-note">⟶ 试试：先把 σ 拖大看 δ 变短，再直接拖 α 回到 0.1 —— 注意 σ 滑块自己动回去了。</div>'},
 ];
 function renderExplain(sec){
   sec.innerHTML='';
@@ -76,27 +74,26 @@ function updateReadout(){
   const lgT=document.getElementById('lgTitle'), lgN=document.getElementById('lgNote');
   const p=waveParams();
   let html='';
-  html += kchip('f =', FREQS[state.freqIdx]+' MHz','warn');
-  html += kchip('α =', p.alpha.toFixed(2)+' Np/m','warn');
-  html += kchip('β =', p.k.toFixed(3)+' rad/m');
+  html += kchip('f =', FREQ_LAB[state.freqIdx],'warn');
+  html += kchip('α =', p.alpha.toFixed(3)+' Np/m','warn');
   html += kchip('δ =', fmtDelta(),'acc');
-  html += kchip('λ =', p.lam.toFixed(2)+' m');
-  html += kchip('|η| =', p.eta.toFixed(1)+' Ω');
-  html += kchip('φ_η =', (p.phiEta*57.2958).toFixed(1)+'°','acc');
+  html += kchip('β =', p.k.toFixed(3)+' rad/m');
+  html += kchip('λ =', isFinite(p.lam)?p.lam.toFixed(2)+' m':'∞');
+  html += kchip('|η| =', fmtEta());
+  html += kchip('φ_η =', '45°');
   html += kchip('S_avg（末端） =', (sAvg(X0+WAVE_L)*1000).toFixed(3)+' mW/m²');
-  lgT.textContent=p.alpha>1e-9?'损耗媒质：振幅沿程按 e^(−αx) 衰减':'α=0：退化为理想介质（不衰减）';
-  lgN.innerHTML=richHTML(p.alpha>1e-9
-    ? '振幅 e^(−αx) 衰减 · @{H} 滞后 @{E} φ_η · 穿透深度 δ=1/α · 能量被介质吸收'
-    : '@{E}（红·y）⊥ @{H}（蓝·z）⊥ 传播（绿·x）· 同相 · @{S}=@{E}×@{H}');
+  lgT.textContent='良导体：α=β=√(πfμσ)，振幅按 e^(−αx) 衰减';
+  lgN.innerHTML=richHTML('δ=1/α 趋肤深度 · @{H} 滞后 45° · f↑/μ_r↑/σ↑ ⇒ δ↓ · 能量被导体吸收');
   strip.innerHTML=html;
   placeLegend();
 }
 function updateModeTag(){
   const t=document.getElementById('modeTag'); if(!t) return;
   const sb=document.getElementById('moduleSub');
-  t.innerHTML=richHTML('均匀平面波 · f = <b>'+FREQS[state.freqIdx]+' MHz</b> · ε_r = '+state.epsr+
-    ' · α = <b>'+waveParams().alpha.toFixed(2)+' Np/m</b> · δ = <b>'+fmtDelta()+'</b>');
-  if(sb) sb.innerHTML=richHTML('α 控制衰减 · 复数 η̃');
+  const p=waveParams();
+  t.innerHTML=richHTML('f = <b>'+FREQ_LAB[state.freqIdx]+'</b> · μ_r = '+fmtMur(p.mur)+
+    ' · σ = '+fmtSig(p.sigma)+' · α = <b>'+p.alpha.toFixed(3)+' Np/m</b> · δ = <b>'+fmtDelta()+'</b>');
+  if(sb) sb.innerHTML=richHTML('良导体 · 趋肤效应 · α 双向联动');
 }
 
 /* ══════════════════════════════ 主循环 ══════════════════════════════ */

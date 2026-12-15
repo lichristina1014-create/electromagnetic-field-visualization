@@ -1,6 +1,7 @@
 /* 6.1 视觉判据（屏幕空间）—— 单独一个脚本，供 run_suite 一并跑。
    ⚠️ 项目铁律："断言通过 ≠ 用户满意"，视觉判据必须落在**屏幕空间**。
-   覆盖：4 组相机角 × 2 档 εr × 两个时刻，逐画面查三件事：
+   覆盖：4 组相机角 × 3 种传播轴（x/y/z——方向自选的全换轴路径）× 两个时刻，
+   逐画面查三件事：
        ① 标签两两不重叠（>25% 较小者面积才算）
        ② 标签不越出画布
        ③ 信息卡（右上）不压场景标签
@@ -18,11 +19,18 @@ text=function(p,s,o){ o=o||{};
   boxes.push({s:String(s),x0:x0,x1:x0+lo.w,y0:ay-size*0.72,y1:ay+size*0.72});
   return Otext(p,s,o);
 };
-const CAMS=[[-0.95,0.42],[-0.4,0.7],[0.6,0.5],[2.2,0.3]];
+/* ⚠️ 机位按传播轴分档：换轴时页面会 resetView 到 CAM0S[prop] 预设机位，
+   判据应覆盖"预设机位 + 用户可能转到的邻域"，而不是拿 x 轴的四组机位硬套
+   纵深/竖立场景（prop=z 用 x 轴机位集是从未优化的观看角，撞标签不代表现实体验）。 */
+const CAMS_BY_PROP=[
+  [[-0.95,0.42],[-0.4,0.7],[0.6,0.5],[2.2,0.3]],     /* prop=x：横躺（5.8 传承四组） */
+  [[-0.95,0.26],[-0.4,0.5],[0.6,0.35],[2.2,0.2]],     /* prop=y：竖立（预设+扰动） */
+  [[-0.28,0.52],[0.3,0.6],[-0.9,0.4],[1.2,0.35]],     /* prop=z：纵深（预设+扰动） */
+];
 let scenes=0, labels=0, worst=0, worstTag='';
 function grab(extra){
   boxes.length=0;
-  if(extra) Object.assign(state,extra);
+  if(extra){ Object.assign(state,extra); clampState(); }
   setupCamera(); buildScene();
   scenes++; labels+=boxes.length;
   return boxes.slice();
@@ -47,13 +55,13 @@ function check(tag,bs){
   return bad.concat(out,hit);
 }
 const fails=[];
-for(const [az,el] of CAMS){
-  cam.az=az; cam.el=el; cam.zoom=1.05; cam.px=0; cam.py=0;
-  for(const epsr of [1,9]){
+for(const propAxis of [0,1,2]){
+  for(const [az,el] of CAMS_BY_PROP[propAxis]){
+    cam.az=az; cam.el=el; cam.zoom=1.05; cam.px=0; cam.py=0;
     for(const t of [0.6, 3.2]){
-      const bs=grab({epsr, t});
-      const bad=check('az='+az+'/'+el+' εr='+epsr+' t='+t, bs);
-      if(bad.length) fails.push('az='+az+' el='+el+' εr='+epsr+' t='+t+' → '+bad.slice(0,2).join(' ; '));
+      const bs=grab({propAxis, t});
+      const bad=check('az='+az+'/'+el+' prop='+AXN[propAxis]+' t='+t, bs);
+      if(bad.length) fails.push('az='+az+' el='+el+' prop='+AXN[propAxis]+' t='+t+' → '+bad.slice(0,2).join(' ; '));
     }
   }
 }
@@ -62,6 +70,6 @@ ok('视觉：标签不重叠 / 不越界 / 不被信息卡压（'+scenes+' 个�
 R.push('DATA|视觉扫查|画面 '+scenes+' 个　标签 '+labels+' 个　最大重叠 '+(worst*100).toFixed(0)+'%（'+worstTag+'）');
 /* 复位 */
 cam.az=-0.95; cam.el=0.42; cam.zoom=1.05; cam.px=0; cam.py=0;
-state.epsr=1; state.t=0; needsRender=true;
+state.propAxis=0; state.eAxis=1; state.eSign=1; state.t=0; needsRender=true;
 return R.join('\n')+'\nDONE';
 })()

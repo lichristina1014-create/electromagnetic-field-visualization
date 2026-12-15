@@ -72,7 +72,7 @@ for(const d of dupCheck){
 }
 /* 反向自检：6.2 用到的符号必须真的被定义过 */
 const ENGINE_ONLY=['screenDot','hexA','CARD_X','CARD_Y','CARD_W','camU','vcross','D2R','prims','drawAxes','setupCamera','vdot','vmul','vadd'];
-const OWN=['clampState','waveE','waveH','sAvg','kWorld','alphaWorld','envE','playPause','resetView'];
+const OWN=['clampState','waveE','waveH','sAvg','kWorld','alphaWorld','envE','alphaFromProps','sigmaFromAlpha','lhK','playPause','resetView'];
 const wordRe=s=>new RegExp('(?:^|[^A-Za-z0-9_$])'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:[^A-Za-z0-9_$]|$)');
 for(const need of ENGINE_ONLY){
   if(!wordRe(need).test(engine)) throw new Error('❌ 引擎段里找不到 '+need);

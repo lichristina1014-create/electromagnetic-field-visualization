@@ -95,11 +95,12 @@ function drawEArrows(){
      否则默认相机下两者投影几乎重合（5.8 实测 46%） */
   text(pt(xl,LE_K*1.02,0), '@{E}（沿 y 振荡）', {color:E_HEX,size:11.5,bold:true,dx:-6,dy:-10,align:'right',z:ZL});
 }
-/* H 箭头列（蓝，±z；滞后 φ_η ⇒ 峰值与 E 错开） */
+/* H 箭头列（蓝，±z；滞后 45° ⇒ 峰值与 E 错开；lhK() 随 η 自适应，防良导体 H 爆量程） */
 function drawHArrows(){
   if(!state.show.hArr) return;
+  const lk=lhK();
   for(let i=0;i<=N_ST;i++){
-    const x=X0+WAVE_L*i/N_ST, H=waveH(x,state.t), len=H*LH_K;
+    const x=X0+WAVE_L*i/N_ST, H=waveH(x,state.t), len=H*lk;
     if(Math.abs(len)<LH_MIN) continue;
     arrow(pt(x,0,0), pt(x,0,clampLen(Math.abs(len),0,LH_MAX)*Math.sign(H)),
           {color:H_HEX,w:1.8,headScale:0.9,alpha:0.92});
@@ -107,16 +108,16 @@ function drawHArrows(){
   /* ⚠️ H 标签要放到第一波程之外：相位点的波峰恒在 x∈[−0.55,−0.18] 内巡游
      （第一波长 λ_w≈0.37），第 6 站（x≈−0.36）必撞 ⇒ 放到第 14 站（x≈−0.12） */
   const xl=X0+WAVE_L*14/N_ST;
-  text(pt(xl,0,LH_K/ETA0*1.05), '@{H}（沿 z 振荡）', {color:H_HEX,size:11.5,bold:true,dx:8,dy:14,z:ZL});
+  text(pt(xl,0,0.14), '@{H}（沿 z 振荡）', {color:H_HEX,size:11.5,bold:true,dx:8,dy:14,z:ZL});
 }
 /* 波形曲线：E 在 xy 平面（红）、H 在 xz 平面（蓝）—— 衰减振荡 */
 function drawWaves(){
   if(!state.show.wave) return;
-  const N=200, pe=[], ph=[];
+  const N=200, pe=[], ph=[], lk=lhK();
   for(let i=0;i<=N;i++){
     const x=X0+WAVE_L*i/N;
     pe.push(pt(x, waveE(x,state.t)*LE_K, 0));
-    ph.push(pt(x, 0, waveH(x,state.t)*LH_K));
+    ph.push(pt(x, 0, waveH(x,state.t)*lk));
   }
   curve(pe,{color:E_HEX,w:2.2,alpha:0.95,z:ZL-3});
   curve(ph,{color:H_HEX,w:2.2,alpha:0.95,z:ZL-3});
@@ -133,11 +134,13 @@ function drawEnvelope(){
   curve(up,{color:ENV_HEX,w:1.6,dash:[7,5],alpha:0.85,z:ZL-2});
   curve(dn,{color:ENV_HEX,w:1.6,dash:[7,5],alpha:0.85,z:ZL-2});
   const p=waveParams();
-  /* ⚠️ α=0 时不画包络标签：平线无需标注，且 xl=0.33 的标签会被右上信息卡压（vis62 实测） */
+  /* ⚠️ 包络标签四连撞定版：放波列中段/右端时，斜视下 u 方向的世界距离经 camU.x
+     折成屏幕垂直差，标签与巡游的相位点在屏幕上上下叠住（az=−0.95 实测 98%）。
+     ⇒ 钉到**源面正上方**（包络最高点）：与相位点标签拉开 0.13+ 世界 y 差，
+       任何机位下都换算成 ≥50px 屏幕垂直距离（vis62 四机位验证）。 */
   if(p.alpha>1e-9){
-    const xl=X0+WAVE_L*0.80;
-    text(pt(xl, envE(xl)*LE_K, 0), '振幅包络 ±e^(−αx)',
-         {color:ENV_HEX,size:11,bold:true,dx:6,dy:-8,z:ZL});
+    text(pt(X0, envE(X0)*LE_K, 0), '包络 e^(−αx)',
+         {color:ENV_HEX,size:11,bold:true,dx:6,dy:-10,z:ZL});
   }
 }
 /* ★ 穿透深度 δ = 1/α：振幅降到 1/e ≈ 36.8% 的传播距离
@@ -217,31 +220,40 @@ function fmtDelta(){
   const d=waveParams().delta;
   return isFinite(d) ? d.toFixed(2)+' m' : '∞（α=0）';
 }
+function fmtEta(){
+  const e=waveParams().eta;
+  return e<0.1 ? (e*1000).toFixed(1)+' mΩ' : e.toFixed(2)+' Ω';
+}
+function fmtTand(){
+  const t=waveParams().tand;
+  if(t>=1000) return t.toExponential(1)+'（≫1 良导体 ✓）';
+  if(t>=10) return t.toFixed(0)+'（良导体 ✓）';
+  return t.toFixed(2)+'（⚠️ 非良导体）';
+}
 function currentCard(){
   const p=waveParams();
   const rows=[
-    ['频率 f', FREQS[state.freqIdx]+' MHz'],
-    ['衰减常数 α（滑块直控）', p.alpha.toFixed(2)+' Np/m','#B03A2E'],
-    ['相位常数 β = √(β₀²+α²)', p.k.toFixed(3)+' rad/m'],
-    ['穿透深度 δ = 1/α', fmtDelta(),'#BA7517'],
-    ['等效损耗角正切 tanδ', p.tand.toFixed(3)],
-    ['|η|（波阻抗的模）', p.eta.toFixed(1)+' Ω'],
-    ['@{H} 滞后 @{E} 的相位 φ_η', (p.phiEta*57.2958).toFixed(1)+'°','#B85A1E'],
-    ['S_avg（源面 / 末端）', (sAvg(X0)*1000).toFixed(3)+' / '+(sAvg(X0+WAVE_L)*1000).toFixed(3)+' mW/m²'],
-    ['§ 损耗媒质中的均匀平面波'],
-    ['振幅按 e^(−αx) 沿程衰减','能量被介质吸收','#B03A2E'],
-    ['η̃ 是复数 ⇒ @{E} 与 @{H} 不再同相','φ_η = ½·atan(tanδ)','#B03A2E'],
-    ['α = 0 时退化为理想介质','与 6.1 完全一致','#2E7D32'],
+    ['频率 f', FREQ_LAB[state.freqIdx]],
+    ['衰减常数 α = √(πfμσ)', p.alpha.toFixed(3)+' Np/m','#B03A2E'],
+    ['趋肤深度 δ = 1/α', fmtDelta(),'#BA7517'],
+    ['相位常数 β（良导体 β=α）', p.k.toFixed(3)+' rad/m'],
+    ['波长 λ = 2π/β', isFinite(p.lam)?p.lam.toFixed(2)+' m':'∞'],
+    ['|η| = √(ωμ/σ)', fmtEta()],
+    ['@{H} 滞后 @{E}（良导体）', '45°','#B85A1E'],
+    ['tanδ = σ/(ωε₀)', fmtTand(), p.tand>=10?'#2E7D32':'#B85A1E'],
+    ['§ 良导体中的均匀平面波（ε_r=1）'],
+    ['振幅按 e^(−αx) 沿程衰减','能量被导体吸收','#B03A2E'],
+    ['f↑ / μ_r↑ / σ↑ ⇒ α↑、δ↓','拖 α 反解 σ（双向联动）','#B03A2E'],
   ];
-  return [p.alpha>1e-9?'损耗媒质 · α='+p.alpha.toFixed(2)+' Np/m':'退化：理想介质（α=0）', rows, 38+rows.length*19+8];
+  return ['良导体 · δ='+fmtDelta(), rows, 38+rows.length*19+8];
 }
 function drawOverlays(){ const c=currentCard(); infoCard(c[0],c[1],c[2]); }
 
 /* ══════════════════════════ 面板底部的实时结论条 ══════════════════════════ */
 function subNote(){
-  return '<b>α 滑块是本页的主角</b>：它直接控制衰减常数。向右拖，红蓝波形沿 +x <b>越传越弱</b>，'+
-    '深红虚线包络 ±e^(−αx) 同步收拢；穿透深度 δ = 1/α 变短（琥珀标记）。'+
-    '拖到 0 ⇒ 不衰减，退回 6.1 的理想介质。再看蓝 @{H} 的波峰比红 @{E} 错后一点 —— η̃ 是复数。';
+  return '<b>α 总滑块与三个物性控件双向联动</b>：拖 f / μ_r / σ ⇒ α=√(πfμσ) 跟着变；'+
+    '拖 α ⇒ 反解 σ。向右拖，红蓝波形沿 +x <b>越传越弱</b>，包络 ±e^(−αx) 收拢、'+
+    '趋肤深度 δ 变短（琥珀尺寸线）。蓝 @{H} 的波峰恒比红 @{E} 错后 <b>45°</b> —— 良导体的签名。';
 }
 
 /* ══════════════════════════ 右侧面板（上半） ══════════════════════════ */
@@ -306,28 +318,58 @@ function renderSubSec(sec){
 }
 const SLIDER_FMT={
   alphaNp:v=>'α = '+v.toFixed(2)+' Np/m',
-  epsr:v=>'ε_r = '+v.toFixed(0),
+  mur:v=>'μ_r = '+fmtMur(Math.pow(10,v)),
+  sigma:v=>'σ = '+fmtSig(Math.pow(10,v)),
   t:v=>'t = '+v.toFixed(2)+' s',
 };
+function fmtMur(v){ return v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2).replace(/\.?0+$/,''); }
+function fmtSig(v){ return v>=1?v.toFixed(v>=10?0:1):(v<0.01?v.toExponential(0):v.toFixed(3).replace(/0+$/,'')); }
 function syncSliders(){
   const set=(k,v)=>{ const s=document.getElementById('s_'+k); if(s) s.value=v;
     const e=document.getElementById('v_'+k); if(e) e.textContent=SLIDER_FMT[k]?SLIDER_FMT[k](v):String(v); };
-  set('alphaNp',state.alphaNp); set('epsr',state.epsr); set('t',state.t);
+  set('alphaNp',state.alphaNp);
+  set('mur',Math.log10(state.mur));
+  set('sigma',Math.log10(state.sigma));
+  set('t',state.t);
+}
+/* ★ 双向联动的两个方向（物性 → α、α → σ），统一走 clampState 钳制 */
+function propsChanged(){
+  state.alphaNp=alphaFromProps();          /* 物性变 ⇒ α 重算 */
+  clampState(); renderPanel(); updateAll();
 }
 function renderSliders(sec){
   sec.innerHTML='';
-  sec.appendChild(h('<div class="slider-group-label">损耗（本页主角）</div>'));
-  mkRange(sec,{k:'alphaNp',label:'衰减常数 α（0 = 理想介质；越大衰减越快）',wide:true,
+  sec.appendChild(h('<div class="slider-group-label">损耗（总控）</div>'));
+  mkRange(sec,{k:'alphaNp',label:'衰减常数 α（拖它 ⇒ 反解 σ）',wide:true,
     min:ALPHA_RANGE[0],max:ALPHA_RANGE[1],step:0.01,
-    get:()=>state.alphaNp,set:v=>{state.alphaNp=v; return clampState().alphaNp;},
-    fmt:v=>'α = '+v.toFixed(2)+' Np/m'});
-  sec.appendChild(h('<div class="slider-group-label" style="margin-top:10px">波与介质</div>'));
-  mkRange(sec,{k:'epsr',label:'相对介电常数 ε_r（μ_r=1）',wide:true,min:EPSR_RANGE[0],max:EPSR_RANGE[1],step:1,
-    get:()=>state.epsr,set:v=>{state.epsr=v; return clampState().epsr;},fmt:v=>'ε_r = '+v.toFixed(0)});
-  sec.appendChild(h('<div class="slider-group-label q" style="margin-top:10px">频率</div>'));
-  chipRow(sec,[{k:'f0',t:'低 · 100 MHz'},{k:'f1',t:'中 · 200 MHz'},{k:'f2',t:'高 · 400 MHz'}],
+    get:()=>state.alphaNp,
+    set:v=>{
+      state.alphaNp=v;
+      state.sigma=sigmaFromAlpha(state.alphaNp);   /* α 拖 ⇒ σ 反解（可能出量程 ⇒ clamp 后回算） */
+      clampState();
+      state.alphaNp=alphaFromProps();
+      return clampState().alphaNp;
+    },
+    fmt:v=>'α = '+v.toFixed(2)+' Np/m',
+    after:()=>syncSliders()});   /* ⚠️ 拖 α 时 σ 滑块要跟着动（双向联动的视觉证据） */
+  sec.appendChild(h('<div class="slider-group-label q" style="margin-top:10px">频率（变它 ⇒ α 跟着变）</div>'));
+  chipRow(sec,[{k:'f0',t:'工频 · 50 Hz'},{k:'f1',t:'音频 · 1 kHz'},{k:'f2',t:'射频 · 1 MHz'}],
     k=>state.freqIdx===+k.slice(1),
-    k=>{ state.freqIdx=+k.slice(1); renderPanel(); updateAll(); });
+    k=>{ state.freqIdx=+k.slice(1); propsChanged(); });
+  mkRange(sec,{k:'mur',label:'相对磁导率 μ_r（对数刻度）',wide:true,
+    min:0,max:3,step:0.01,
+    get:()=>Math.log10(state.mur),
+    set:v=>{ state.mur=Math.pow(10,v); state.alphaNp=alphaFromProps(); clampState();
+             return Math.log10(state.mur); },
+    fmt:v=>'μ_r = '+fmtMur(Math.pow(10,v)),
+    after:()=>syncSliders()});   /* 拖 μ_r ⇒ α 滑块跟着动 */
+  mkRange(sec,{k:'sigma',label:'电导率 σ（S/m，对数刻度）',wide:true,
+    min:-3,max:2,step:0.01,
+    get:()=>Math.log10(state.sigma),
+    set:v=>{ state.sigma=Math.pow(10,v); state.alphaNp=alphaFromProps(); clampState();
+             return Math.log10(state.sigma); },
+    fmt:v=>'σ = '+fmtSig(Math.pow(10,v))+' S/m',
+    after:()=>syncSliders()});   /* 拖 σ ⇒ α 滑块跟着动 */
   sec.appendChild(h('<div class="slider-group-label o" style="margin-top:10px">时间进程</div>'));
   mkRange(sec,{k:'t',label:'时间 t（拖动看箭头原地振荡、相位点前进）',wide:true,min:0,max:T_D,step:0.01,
     get:()=>state.t,set:v=>{state.playing=false; state.t=v;},fmt:v=>'t = '+v.toFixed(2)+' s'});

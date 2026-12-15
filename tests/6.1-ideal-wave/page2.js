@@ -4,36 +4,37 @@
    ★ 四张讲解卡对应参考图的四步推导链：麦克斯韦方程组 → 波动方程 → 平面波解 → 波阻抗。
    ============================================================================ */
 const CARDS=[
-  {k:'1',tab:'① 麦克斯韦方程组',cls:'c1',body:
-    '理想介质：电导率 σ = 0，<b>没有传导电流</b>，只有位移电流。时谐场（e^(jωt) 约定）下：'+
-    '<div class="frm">∇×@{H} = jωε@{E}　　∇×@{E} = −jωμ@{H}<br>∇·@{H} = 0　　　　∇·@{E} = 0</div>'+
-    '<ul><li>两个旋度方程互相"咬合"：@{E} 变出 @{H}、@{H} 变出 @{E}，波动由此产生</li>'+
-    '<li>两个散度方程排除"源头"：波一旦离开波源，空间里既没有电荷也没有磁荷托着它</li></ul>'+
-    '<div class="ex-note">⟶ 与导电媒质对比：导电媒质里 ∇×@{H} = σ@{E}+jωε@{E} = jωε̃@{E}，'+
-    '等效介电常数 ε̃ 变成<b>复数</b>（见 6.2）—— 后面每一步都跟着变。</div>'},
-  {k:'2',tab:'② 波动方程',cls:'c2',body:
-    '对 ∇×@{E} = −jωμ@{H} 两边再取旋度，代入另一个旋度方程和 ∇·@{E}=0，就得到<b>齐次亥姆霍兹方程</b>：'+
-    '<div class="frm">∇²@{E} + k²@{E} = 0，　k = ω√(με)（<b>实数</b>）</div>'+
-    '<ul><li>k 是<b>相位常数</b>（波数）：单位长度上相位落后多少弧度</li>'+
-    '<li>k 是实数 ⇒ 解出来的波<b>只移相、不衰减</b>（这是理想介质的标志）</li>'+
-    '<li>同样的方程对 @{H} 也成立：∇²@{H} + k²@{H} = 0</li></ul>'+
-    '<div class="ex-note">数据条上的 k 读数 = ω√(με) = (2πf/c)·√ε_r —— 拖 ε_r 或换频率看它变。</div>'},
-  {k:'3',tab:'③ 平面波的解',cls:'c3',body:
-    '设波沿 +z 传播、@{E} 只有 E_x 分量，方程退化为 d²E_x/dz² + k²E_x = 0，通解 e^(±jkz)。取 +z 方向行波：'+
-    '<div class="frm">@{E} = @{E}_0·e^(−jkz)　　@{H} = (1/η)·@{e}_z×@{E}</div>'+
-    '<ul><li>写成时域：E_x(z,t) = E_xm·cos(ωt − kz + φ_x) —— 画布上红蓝两条就是它</li>'+
-    '<li>等相位面（波阵面）是 z = 常数的<b>平面</b>，且场在平面上处处相同 ⇒ "均匀平面波"</li>'+
-    '<li>@{E}、@{H}、传播方向三者<b>两两垂直</b>（横波，TEM 波）</li></ul>'+
-    '<div class="ex-note">🔑 本页画的是 E 沿 y、H 沿 z、传播沿 x —— 只是换了一组轴，关系完全一样。</div>'+
-    '<div class="ex-note">🔑 <b>振荡 ≠ 跑动</b>：红蓝箭头只在各自的 y / z 方向<b>原地振荡</b>（拖 t 滑块慢慢看），'+
-    '向前跑的是紫色<b>相位点</b>（相位以 v = ω/k 匀速前进）和橙色 @{S}（能量跟着相位走）—— '+
-    '传播的是相位与能量，不是电场箭头沿 x 跑过去。</div>'},
-  {k:'4',tab:'④ 波阻抗 η（实数）',cls:'c4',body:
-    '把解代回 ∇×@{E} = −jωμ@{H}，得到 @{E} 与 @{H} 的量值关系：'+
+  {k:'1',tab:'1. 三个方向，两两垂直',cls:'c1',body:
+    '均匀平面电磁波是 <b>TEM 波</b>：@{E}、@{H}、传播方向<b>两两相互垂直</b>，'+
+    '三者构成一个右手直角坐标架。'+
+    '<div class="frm">@{E} ⊥ @{H}　　@{H} ⊥ 传播方向　　传播方向 ⊥ @{E}</div>'+
+    '<ul><li>右侧面板<b>任选传播方向</b>（+x / +y / +z）和 <b>@{E} 方向</b>（垂直于传播的两轴、± 均可）</li>'+
+    '<li>红箭头沿你选的 @{E} 轴、绿箭头沿传播轴，<b>怎么选都保持两两垂直</b></li>'+
+    '<li>左下角三脚架同步换轴，就是你当前选择的"方向名片"</li></ul>'+
+    '<div class="ex-note">🔑 μ_r = ε_r = 1 固定（自由空间）：v = c、η = η₀，'+
+    '本页把注意力全部留给"方向关系"。</div>'},
+  {k:'2',tab:'2. 右手定则锁 H',cls:'c2',body:
+    '选完传播方向和 @{E} 方向之后，<b>@{H} 没有自由度</b>——它被唯一锁定：'+
+    '<div class="frm">@{S} = @{E}×@{H}　⇒　@{E}×@{H} 必须指向传播方向</div>'+
+    '<ul><li>右手四指从 @{E} 弯向 @{H}，拇指即传播方向（也是能流 @{S} 的方向）</li>'+
+    '<li>例：传播 +x、@{E} 沿 +y ⇒ @{H} 必为 <b>+z</b>；@{E} 改选 +z ⇒ @{H} 立刻换成 <b>−y</b></li>'+
+    '<li>@{E} 反向（+y 改 −y）⇒ @{H} 也跟着反向（+z 改 −z），@{E}×@{H} 方向不变</li></ul>'+
+    '<div class="ex-note">⟶ 在面板上连换几组方向，盯住蓝箭头和"@{H} 方向被右手定则锁定"那一行：'+
+    '它永远自动跟上 —— 这就是 @{E}×@{H} ∥ 传播方向的几何约束。</div>'},
+  {k:'3',tab:'3. 从方程到波',cls:'c3',body:
+    '理想介质（σ=0、无传导电流）里，两个旋度方程互相"咬合"推出波动方程：'+
+    '<div class="frm">∇×@{H}=jωε@{E}，∇×@{E}=−jωμ@{H}<br>⇒ ∇²@{E}+k²@{E}=0，　k=ω√(με)（实数）</div>'+
+    '<div class="frm">解：@{E}=@{E}_0·e^(−jkz)　⇒　E_x(z,t)=E_xm·cos(ωt−kz+φ_x)</div>'+
+    '<ul><li>k 是实数 ⇒ <b>只移相、不衰减</b>（理想介质的标志）</li>'+
+    '<li>等相位面是平面、场上处处相同 ⇒ "均匀平面波"</li></ul>'+
+    '<div class="ex-note">🔑 <b>振荡 ≠ 跑动</b>：红蓝箭头只在各自方向<b>原地振荡</b>（拖 t 滑块看），'+
+    '向前跑的是紫色<b>相位点</b>（相位以 v=ω/k 前进）和橙色能流 —— 传播的是相位与能量。</div>'},
+  {k:'4',tab:'4. η 实数 ⇒ 同相',cls:'c4',body:
+    '把解代回 ∇×@{E}=−jωμ@{H}，得到 @{E} 与 @{H} 的量值关系：'+
     '<div class="frm">η = √(μ/ε)（<b>实数</b>）　⇒　−E_y/H_x = E_x/H_y = η</div>'+
-    '<ul><li>η 的量纲是欧姆：自由空间 η₀ ≈ 376.73 Ω（≈ 377 Ω），介质里 η = η₀/√ε_r</li>'+
-    '<li><b>η 是实数 ⇒ @{E} 与 @{H} 同相</b>：同时到峰、同时过零（画布上红蓝波形峰峰对齐）</li>'+
-    '<li>ε_r 越大 ⇒ η 越小 ⇒ 同样的 E，H 越强（蓝箭头更长）</li></ul>'+
+    '<ul><li>η 的量纲是欧姆：自由空间 η₀ ≈ 376.73 Ω（≈ 377 Ω）</li>'+
+    '<li><b>η 是实数 ⇒ @{E} 与 @{H} 严格同相</b>：同时到峰、同时过零（红蓝波形峰峰对齐）</li>'+
+    '<li>无论你把 @{E}、@{H}、传播方向换成哪一组轴，"同相 + E/H=η"都成立</li></ul>'+
     '<div class="ex-note">⟶ 6.2 里 ε̃ 变复数，η̃ 跟着变复数，@{H} 开始滞后 @{E} —— 同相关系被打破。</div>'},
 ];
 function renderExplain(sec){
@@ -79,25 +80,27 @@ function updateReadout(){
   const strip=document.getElementById('coordStrip'); if(!strip) return;
   if(!state.showReadout){ strip.innerHTML=''; placeLegend(); return; }
   const lgT=document.getElementById('lgTitle'), lgN=document.getElementById('lgNote');
-  const p=waveParams();
+  const p=waveParams(), d=dirInfo();
   let html='';
-  html += kchip('f =', FREQS[state.freqIdx]+' MHz','warn');
+  html += kchip('传播 =', d.pName,'acc');
+  html += kchip('@{E} =', d.eName,'warn');
+  html += kchip('@{H} =', d.hName+'（右手定则）');
+  html += kchip('f =', FREQS[state.freqIdx]+' MHz');
   html += kchip('k =', p.k.toFixed(3)+' rad/m');
-  html += kchip('v =', fmtV());
   html += kchip('λ =', p.lam.toFixed(2)+' m','acc');
   html += kchip('η =', p.eta.toFixed(1)+' Ω（实数）');
-  html += kchip('S_avg =', (sAvg(X0)*1000).toFixed(3)+' mW/m²');
-  lgT.textContent='理想介质：η 是实数，E 与 H 同相';
-  lgN.innerHTML=richHTML('@{E}（红·y）⊥ @{H}（蓝·z）⊥ 传播（绿·x）· 同相 · 不衰减 · @{S}=@{E}×@{H}');
+  lgT.textContent='理想介质：E、H、传播方向两两垂直';
+  lgN.innerHTML=richHTML('@{E}×@{H} ∥ '+d.pName+' · η 实数 ⇒ 同相 · 不衰减 · μ_r=ε_r=1');
   strip.innerHTML=html;
   placeLegend();
 }
 function updateModeTag(){
   const t=document.getElementById('modeTag'); if(!t) return;
   const sb=document.getElementById('moduleSub');
-  t.innerHTML=richHTML('均匀平面波 · f = <b>'+FREQS[state.freqIdx]+' MHz</b> · ε_r = '+state.epsr+
-    ' · 理想介质 · λ = <b>'+waveParams().lam.toFixed(2)+' m</b>');
-  if(sb) sb.innerHTML=richHTML('四步推导 · 均匀平面波');
+  const d=dirInfo();
+  t.innerHTML=richHTML('传播 <b>'+d.pName+'</b> · @{E} <b>'+d.eName+'</b> · @{H} <b>'+d.hName+
+    '</b> · f = '+FREQS[state.freqIdx]+' MHz · λ = <b>'+waveParams().lam.toFixed(2)+' m</b>');
+  if(sb) sb.innerHTML=richHTML('方向自选 · 两两垂直');
 }
 
 /* ══════════════════════════════ 主循环 ══════════════════════════════ */
@@ -152,7 +155,9 @@ canvas.addEventListener('pointerup',()=>{ drag=null; });
 canvas.addEventListener('pointercancel',()=>{ drag=null; });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=Math.max(.45,Math.min(3.2,cam.zoom*(e.deltaY<0?1.09:1/1.09)));needsRender=true;},{passive:false});
-function resetView(){ cam.az=CAM0.az; cam.el=CAM0.el; cam.zoom=1.05; cam.px=0; cam.py=0; needsRender=true; }
+/* ★ 相机按传播轴三档预设：prop=x 波列横躺 / prop=y 波列竖立 / prop=z 波列纵深 ⇒
+   换轴时 resetView 到对应预设（用户自选方向后永远拿到看得清的机位） */
+function resetView(){ const c0=CAM0S[state.propAxis]; cam.az=c0.az; cam.el=c0.el; cam.zoom=1.05; cam.px=0; cam.py=0; needsRender=true; }
 document.getElementById('btnViewReset').onclick=resetView;
 document.getElementById('btnRotate').onclick=e=>{state.autoRotate=!state.autoRotate;e.target.classList.toggle('on',state.autoRotate);};
 document.getElementById('btnPanReset').onclick=()=>{cam.px=0;cam.py=0;needsRender=true;};
@@ -199,7 +204,11 @@ window.addEventListener('resize',()=>{ const cur=panelEl.getBoundingClientRect()
   if(cur>panelMaxW()) setPanelW(cur,true); });
 
 /* ══════════════════════════════ 相机与启动 ══════════════════════════════ */
-const CAM0={az:-0.95, el:0.42};
+const CAM0S=[
+  {az:-0.95, el:0.42},   /* prop=+x：波列横躺（默认机位，同 5.8） */
+  {az:-0.95, el:0.26},   /* prop=+y：波列竖立 ⇒ 压低俯角看全列 */
+  {az:-0.28, el:0.52},   /* prop=+z：波列纵深 ⇒ 转正相机让它斜躺 */
+];
 
 function resize(){
   const r=canvas.getBoundingClientRect();
@@ -217,7 +226,7 @@ NAV.forEach(g=>{nav.appendChild(h('<div class="nav-ch">'+g.ch+'</div>'));
   g.items.forEach(it=>{const cls='nav-item'+(it.active?' active':'')+(it.ready?'':' soon');
     nav.appendChild(h('<a class="'+cls+'" '+(it.href?'href="'+it.href+'"':'')+'><span class="dot"></span>'+it.t+'</a>'));});});
 
-cam.az=CAM0.az; cam.el=CAM0.el; cam.zoom=1.05;
+cam.az=CAM0S[state.propAxis].az; cam.el=CAM0S[state.propAxis].el; cam.zoom=1.05;
 resize();
 renderPanel();
 updateAll();

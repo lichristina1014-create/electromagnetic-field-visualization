@@ -2,6 +2,8 @@
    6.1 理想介质中的均匀平面波 —— 页面专属（一）：图元助手 / 场景装配 / 信息卡 / 面板上半
    ⚠️ 所有进画布的串都必须走 parseRich()（@{...} 矢量 / _x 下标），
       所有进 DOM 的串都必须走 richHTML()；本引擎**不认 Markdown 星号**，加粗只能用 <b>。
+   ★ 2026-12-14 改版：场景零件全部在"物理三轴" (u=传播, v=E, w=H) 里写，
+      经 mapP 置换到世界坐标 —— 方向自选只改 dirInfo()，零件代码零改动。
    ============================================================================ */
 
 /* ---------- 画布小卡助手（与 2.1~2.5 / 3.x / 4.x / 5.8 同源） ---------- */
@@ -23,9 +25,9 @@ function crd(x,y,w,h){
   ctx.save(); rrPath(x,y,w,h,10); ctx.strokeStyle='#DCE6EB'; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
 }
 const ZL = 1e4+40;                 /* 标注深度档：压在场景之上 */
-const E_HEX   = '#D04A3A';         /* 电场 E（红，y 方向） */
-const H_HEX   = '#0F9ED5';         /* 磁场 H（蓝，z 方向） */
-const P_HEX   = '#3E9B4F';         /* 传播方向（绿，+x） */
+const E_HEX   = '#D04A3A';         /* 电场 E（红） */
+const H_HEX   = '#0F9ED5';         /* 磁场 H（蓝） */
+const P_HEX   = '#3E9B4F';         /* 传播方向（绿） */
 const S_HEX   = '#E97132';         /* 坡印廷矢量 S（橙） */
 const PH_HEX  = '#9B59B6';         /* 相位点（紫） */
 const AXI_HEX = '#8AA3AF';         /* 参考轴线（浅灰青） */
@@ -50,91 +52,116 @@ function infoCard(title,rows,h){
   });
 }
 
-/* ══════════════════════════ 场景零件 ══════════════════════════ */
-/* 方向三脚架（左下角）：+x 绿 = 传播方向、+y 红 = E、+z 蓝 = H —— 三者两两垂直 */
+/* ══════════════════════════ 场景零件（全部 (u,v,w) 物理三轴坐标） ══════════════════════════ */
+/* 方向三脚架（左下角）：绿 = 传播、红 = @{E}、蓝 = @{H} —— 随方向自选实时换轴 */
 function drawTriad(){
   if(!state.show.triad) return;
-  const o=pt(X0-0.02,-0.30,-0.26);
-  arrow(o, vadd(o,pt(EXT_AX,0,0)), {color:P_HEX,w:2.2,headScale:1.1,z:ZL-2});
-  arrow(o, vadd(o,pt(0,EXT_AX,0)), {color:E_HEX,w:2.2,headScale:1.1,z:ZL-2});
-  arrow(o, vadd(o,pt(0,0,EXT_AX)), {color:H_HEX,w:2.2,headScale:1.1,z:ZL-2});
-  text(vadd(o,pt(EXT_AX,0,0)), 'x 传播', {color:P_HEX,size:11,bold:true,dx:8,dy:2,z:ZL});
-  text(vadd(o,pt(0,EXT_AX,0)), 'y @{E}', {color:E_HEX,size:11,bold:true,dx:8,dy:0,z:ZL});
-  text(vadd(o,pt(0,0,EXT_AX)), 'z @{H}', {color:H_HEX,size:11,bold:true,dx:8,dy:-4,z:ZL});
+  const d=dirInfo();
+  const o=mapP(X0-0.02,-0.30,-0.26);
+  arrow(o, vadd(o,mapP(EXT_AX,0,0)), {color:P_HEX,w:2.2,headScale:1.1,z:ZL-2});
+  arrow(o, vadd(o,mapP(0,EXT_AX,0)), {color:E_HEX,w:2.2,headScale:1.1,z:ZL-2});
+  arrow(o, vadd(o,mapP(0,0,EXT_AX)), {color:H_HEX,w:2.2,headScale:1.1,z:ZL-2});
+  /* ⚠️ 三脚架标签必须按臂的**屏幕投影方向**自适应：固定 dx=+8 在 prop=y 时
+     H 臂（世界 x）投影朝屏幕左，文字却向右排 ⇒ 回盖传播臂与标签（vis61 实测 99%）。
+     按臂端投影的 ux 符号选 align：臂朝右则文字向右排、臂朝左则 align right。 */
+  function triLab(armVec, name, color, dy){
+    const S0=pr(o), S1=pr(vadd(o,armVec));
+    const side=(S1.x-S0.x)>=0?1:-1;
+    text(vadd(o,armVec), name, {color,size:11,bold:true,dx:side*8,dy:dy,
+                                align:side>0?'left':'right',z:ZL});
+  }
+  /* ⚠️ 传播臂**不挂标签**：它与波列下方的"传播方向"标签在斜视角下必撞
+     （vis61 实测 prop=x·az=0.6 撞 30~44%），且绿臂颜色已自明 ⇒ 只标 E/H 两臂
+     （E/H 的 ± 号是右手定则结果，教学信息必须留）。 */
+  triLab(mapP(0,EXT_AX,0), d.eName+' @{E}', E_HEX, 0);
+  triLab(mapP(0,0,EXT_AX), d.hName+' @{H}', H_HEX, -4);
 }
-/* 波源面（x = X0 的半透明薄片） */
+/* 波源面（u = X0 的半透明薄片） */
 function drawSourcePlane(){
   const g=0.21;
-  poly([pt(X0,-g,-g),pt(X0,g,-g),pt(X0,g,g),pt(X0,-g,g)],
+  poly([mapP(X0,-g,-g),mapP(X0,g,-g),mapP(X0,g,g),mapP(X0,-g,g)],
        {fill:'#BFD6DE',stroke:'#5B7C8A',w:1.0,fillAlpha:0.28,strokeAlpha:0.85,z:ZL-6});
-  /* ⚠️ 标签放波源面**顶边上方**：放底部会撞三脚架的 y @{E} 标签（5.8 实测 80%） */
-  text(pt(X0,0,g), '波源面', {color:'#40606E',size:11,bold:true,dx:-12,dy:-10,align:'right',z:ZL});
+  /* ⚠️ 标签放波源面**顶边上方**（w 向）：放底部会撞三脚架的 @{E} 标签（5.8 实测 80%）。
+     prop=z（纵深）时 align right/dx−12 会在 az=1.2 机位撞相位点标签（vis61 实测 48%）
+     ⇒ 换 align left/dx+8。 */
+  const sp = state.propAxis===2 ? {dx:8,align:'left'} : {dx:-12,align:'right'};
+  text(mapP(X0,0,g), '波源面', {color:'#40606E',size:11,bold:true,dx:sp.dx,dy:-10,align:sp.align,z:ZL});
 }
-/* 参考轴线（波列所在的 x 轴，浅灰细线） */
+/* 参考轴线（波列所在的传播轴，浅灰细线） */
 function drawAxisLine(){
-  const pts=[pt(X0,0,0),pt(X0+WAVE_L,0,0)];
-  curve(pts,{color:AXI_HEX,w:1.0,alpha:0.8});
+  curve([mapP(X0,0,0),mapP(X0+WAVE_L,0,0)],{color:AXI_HEX,w:1.0,alpha:0.8});
 }
-/* E 箭头列（红，±y；长度 ∝ 当地 E，下限以下不画 —— 学 2.1 的 LE 口径） */
+/* E 箭头列（红，沿 v 方向；长度 ∝ 当地 E，下限以下不画 —— 学 2.1 的 LE 口径） */
 const N_ST=36;
 function drawEArrows(){
   if(!state.show.eArr) return;
+  const d=dirInfo();
   for(let i=0;i<=N_ST;i++){
-    const x=X0+WAVE_L*i/N_ST, E=waveE(x,state.t), len=E*LE_K;
+    const u=X0+WAVE_L*i/N_ST, E=waveE(u,state.t), len=E*LE_K;
     if(Math.abs(len)<LE_MIN) continue;             /* 节点处不画（节点本身就可见） */
-    arrow(pt(x,0,0), pt(x,clampLen(Math.abs(len),0,LE_MAX)*Math.sign(E),0),
+    arrow(mapP(u,0,0), mapP(u,clampLen(Math.abs(len),0,LE_MAX)*Math.sign(E),0),
           {color:E_HEX,w:1.8,headScale:0.9,alpha:0.92});
   }
-  const xl=X0+WAVE_L*3/N_ST;
-  /* ⚠️ 标签与 H 标签同站错向：E 向上偏左（align right）、H 向下偏右，
-     否则默认相机下两者投影几乎重合（5.8 实测 46%） */
-  text(pt(xl,LE_K*1.02,0), '@{E}（沿 y 振荡）', {color:E_HEX,size:11.5,bold:true,dx:-6,dy:-10,align:'right',z:ZL});
+  /* ⚠️ 标签锚点/偏移按传播轴分档（vis61 实测逐轴调定）：
+     prop=x/y 沿用 5.8 的第 3 站上偏左；prop=z（纵深）时第 3 站撞波源面标签（57%）、
+     第 10 站又在预设机位撞"传播方向"标签（62%）⇒ 挪到第 30 站（u≈+0.37 远端）。 */
+  const EST=[3,3,30][state.propAxis];
+  const ul=X0+WAVE_L*EST/N_ST;
+  /* ⚠️ 标签与 H 标签同站错向：E 向上偏左（align right）、H 向下偏右（5.8 实测 46%） */
+  text(mapP(ul,LE_K*1.02,0), '@{E}（沿 '+d.eName+' 振荡）', {color:E_HEX,size:11.5,bold:true,dx:-6,dy:-10,align:'right',z:ZL});
 }
-/* H 箭头列（蓝，±z） */
+/* H 箭头列（蓝，沿 w 方向） */
 function drawHArrows(){
   if(!state.show.hArr) return;
+  const d=dirInfo();
   for(let i=0;i<=N_ST;i++){
-    const x=X0+WAVE_L*i/N_ST, H=waveH(x,state.t), len=H*LH_K;
+    const u=X0+WAVE_L*i/N_ST, H=waveH(u,state.t), len=H*LH_K;
     if(Math.abs(len)<LH_MIN) continue;
-    arrow(pt(x,0,0), pt(x,0,clampLen(Math.abs(len),0,LH_MAX)*Math.sign(H)),
+    arrow(mapP(u,0,0), mapP(u,0,clampLen(Math.abs(len),0,LH_MAX)*Math.sign(H)),
           {color:H_HEX,w:1.8,headScale:0.9,alpha:0.92});
   }
-  /* ⚠️ H 标签要放到第一波程之外：相位点的波峰恒在 x∈[−0.55,−0.18] 内巡游
-     （第一波长 λ_w≈0.37），第 6 站（x≈−0.36）必撞 ⇒ 放到第 14 站（x≈−0.12） */
-  const xl=X0+WAVE_L*14/N_ST;
-  text(pt(xl,0,LH_K/ETA0*1.05), '@{H}（沿 z 振荡）', {color:H_HEX,size:11.5,bold:true,dx:8,dy:14,z:ZL});
+  /* ⚠️ H 标签要放到第一波程之外：相位点的波峰恒在 u∈[−0.55,−0.18] 内巡游
+     （第一波长 λ_w≈0.37），第 6 站（u≈−0.36）必撞 ⇒ 放到第 14 站（u≈−0.12） */
+  /* ⚠️ H 标签站点/dy 按传播轴分档：prop=y 时 dy=+14 撞 @{S} 标签（vis61 实测 35%）
+     ⇒ 改放上方；prop=z 时第 14 站撞三脚架传播标签（az=1.2 实测 38%）、
+     第 20 站又撞"传播方向"标签（u≈0 中点区，76%）⇒ 挪到第 26 站（u≈+0.245 远端）。 */
+  const HST=[14,14,26][state.propAxis];
+  const HDY=[14,-12,14][state.propAxis];
+  const ul=X0+WAVE_L*HST/N_ST;
+  text(mapP(ul,0,LH_K/ETA0*1.05), '@{H}（沿 '+d.hName+' 振荡）', {color:H_HEX,size:11.5,bold:true,dx:8,dy:HDY,z:ZL});
 }
-/* 波形曲线：E 在 xy 平面（红）、H 在 xz 平面（蓝） —— 与箭头尖端重合；理想介质无衰减 */
+/* 波形曲线：E 在 uv 平面（红）、H 在 uw 平面（蓝） —— 与箭头尖端重合；理想介质无衰减 */
 function drawWaves(){
   if(!state.show.wave) return;
   const N=200, pe=[], ph=[];
   for(let i=0;i<=N;i++){
-    const x=X0+WAVE_L*i/N;
-    pe.push(pt(x, waveE(x,state.t)*LE_K, 0));
-    ph.push(pt(x, 0, waveH(x,state.t)*LH_K));
+    const u=X0+WAVE_L*i/N;
+    pe.push(mapP(u, waveE(u,state.t)*LE_K, 0));
+    ph.push(mapP(u, 0, waveH(u,state.t)*LH_K));
   }
   curve(pe,{color:E_HEX,w:2.2,alpha:0.95,z:ZL-3});
   curve(ph,{color:H_HEX,w:2.2,alpha:0.95,z:ZL-3});
 }
-/* 传播方向：绿色粗箭头（固定在波列下方） */
+/* 传播方向：绿色粗箭头（固定在波列 v 负侧） */
 function drawProp(){
   if(!state.show.prop) return;
+  const d=dirInfo();
   const y=-0.27;
-  arrow(pt(X0+0.06,y,0), pt(X0+WAVE_L-0.06,y,0), {color:P_HEX,w:3.0,headScale:1.3,z:ZL-4});
-  text(pt(X0+WAVE_L/2,y,0), '传播方向 +x', {color:P_HEX,size:11.5,bold:true,dx:0,dy:16,align:'center',z:ZL});
+  arrow(mapP(X0+0.06,y,0), mapP(X0+WAVE_L-0.06,y,0), {color:P_HEX,w:3.0,headScale:1.3,z:ZL-4});
+  text(mapP(X0+WAVE_L/2,y,0), '传播方向 '+d.pName, {color:P_HEX,size:11.5,bold:true,dx:0,dy:16,align:'center',z:ZL});
 }
-/* 坡印廷矢量 S = E×H（橙，+x；长度 ∝ 瞬时能流，隔站画；理想介质处处等幅） */
+/* 坡印廷矢量 S = E×H（橙，恒沿传播向；长度 ∝ 瞬时能流，隔站画；理想介质处处等幅） */
 function drawSVec(){
   if(!state.show.sVec) return;
   for(let i=2;i<=N_ST;i+=4){
-    const x=X0+WAVE_L*i/N_ST, S=waveE(x,state.t)*waveH(x,state.t);
+    const u=X0+WAVE_L*i/N_ST, S=waveE(u,state.t)*waveH(u,state.t);
     const len=clampLen(Math.abs(S)*LS_K,0,0.14);
     if(len<0.01) continue;
-    arrow(pt(x,0,0), pt(x+len*Math.sign(S),0,0), {color:S_HEX,w:2.6,headScale:1.05,alpha:0.95,z:ZL-1});
+    arrow(mapP(u,0,0), mapP(u+len*Math.sign(S),0,0), {color:S_HEX,w:2.6,headScale:1.05,alpha:0.95,z:ZL-1});
   }
   /* ⚠️ S 标签不能放波列中点上方（az=0.6 时三脚架旋进中区，连撞两处）⇒
-     放传播箭头尾端右下（与"传播方向 +x"标签一左一右拉开） */
-  text(pt(X0+WAVE_L,-0.27,0), '@{S}=@{E}×@{H}（能流，橙）',
+     放传播箭头尾端右下（与"传播方向"标签一左一右拉开） */
+  text(mapP(X0+WAVE_L,-0.27,0), '@{S}=@{E}×@{H}（能流，橙）',
        {color:'#B85A1E',size:11.5,bold:true,dx:-4,dy:32,align:'right',z:ZL});
 }
 /* 相位点（紫）：盯住一个波峰 —— "向前跑的是它，不是箭头" */
@@ -142,13 +169,13 @@ function drawPhaseMark(){
   if(!state.show.phase) return;
   const kw=kWorld();
   const m=Math.floor(OM_D*state.t/(2*Math.PI));
-  const xRel=(OM_D*state.t-2*Math.PI*m)/kw;        /* 视野内第一个波峰 */
-  const x=X0+xRel, E=waveE(x,state.t);
-  line(pt(x,0,0), pt(x,E*LE_K,0), {color:PH_HEX,w:1.2,dash:[4,3],z:ZL-2});
-  marker(pt(x,E*LE_K,0), {r:5.2,color:PH_HEX,ring:'#E4D5F0',z:ZL+2});
+  const uRel=(OM_D*state.t-2*Math.PI*m)/kw;        /* 视野内第一个波峰 */
+  const u=X0+uRel, E=waveE(u,state.t);
+  line(mapP(u,0,0), mapP(u,E*LE_K,0), {color:PH_HEX,w:1.2,dash:[4,3],z:ZL-2});
+  marker(mapP(u,E*LE_K,0), {r:5.2,color:PH_HEX,ring:'#E4D5F0',z:ZL+2});
   /* ⚠️ 相位点标签放波峰**下方**：E 标签在波列上方，紫点在波峰上，
      再上移必撞（5.8 实测 88%） */
-  text(pt(x,E*LE_K,0), '相位点', {color:PH_HEX,size:11,bold:true,dx:10,dy:14,z:ZL+2});
+  text(mapP(u,E*LE_K,0), '相位点', {color:PH_HEX,size:11,bold:true,dx:10,dy:14,z:ZL+2});
 }
 
 /* ══════════════════════════ 场景装配 ══════════════════════════ */
@@ -166,20 +193,22 @@ function buildScene(){
 }
 
 /* ══════════ 信息卡内容 ══════════ */
-function fmtV(){ return (waveParams().v/1e8).toFixed(2)+'×10⁸ m/s'; }
 function currentCard(){
-  const p=waveParams();
+  const p=waveParams(), d=dirInfo();
   const rows=[
     ['频率 f', FREQS[state.freqIdx]+' MHz'],
-    ['波数 k = ω√(με)', p.k.toFixed(3)+' rad/m'],
-    ['波速 v = 1/√(με)', fmtV()],
-    ['波长 λ = v/f', p.lam.toFixed(2)+' m'],
-    ['波阻抗 η = √(μ/ε)（实数）', p.eta.toFixed(1)+' Ω'],
+    ['波数 k = ω/c（μ_r=ε_r=1）', p.k.toFixed(3)+' rad/m'],
+    ['波速 v = c', '3.00×10⁸ m/s'],
+    ['波长 λ = c/f', p.lam.toFixed(2)+' m'],
+    ['波阻抗 η = η₀（实数）', p.eta.toFixed(1)+' Ω'],
     ['S_avg（处处相同）', (sAvg(X0)*1000).toFixed(3)+' mW/m²'],
+    ['§ 三个方向（你的选择）'],
+    ['传播方向', d.pName,'#3E9B4F'],
+    ['@{E} 方向（自选）', d.eName,'#D04A3A'],
+    ['@{H} 方向（右手定则锁定）', d.hName,'#0F9ED5'],
     ['§ 理想介质中的均匀平面波'],
-    ['@{E} ⊥ @{H} ⊥ 传播方向','三者两两垂直','#2E7D32'],
-    ['η 是实数 ⇒ @{E} 与 @{H} 同相','−E_y/H_x = E_x/H_y = η','#2E7D32'],
-    ['振幅不衰减','α = 0（无耗）','#2E7D32'],
+    ['@{E} ⊥ @{H} ⊥ 传播方向','@{E}×@{H} ∥ '+d.pName,'#2E7D32'],
+    ['η 是实数 ⇒ @{E} 与 @{H} 同相','振幅不衰减（α=0）','#2E7D32'],
   ];
   return ['理想介质 · 无耗（α=0）', rows, 38+rows.length*19+8];
 }
@@ -187,9 +216,10 @@ function drawOverlays(){ const c=currentCard(); infoCard(c[0],c[1],c[2]); }
 
 /* ══════════════════════════ 面板底部的实时结论条 ══════════════════════════ */
 function subNote(){
-  return '红箭头 <b>@{E}</b> 沿 y、蓝箭头 <b>@{H}</b> 沿 z、绿箭头 <b>+x</b> 是传播方向：'+
-    '<b>三者两两垂直</b>。理想介质里波阻抗 η 是<b>实数</b>，所以 <b>@{E} 与 @{H} 严格同相</b>、'+
-    '振幅不衰减；向前推进的只有紫色<b>相位点</b>和橙色能流 —— 传播的是相位与能量。';
+  const d=dirInfo();
+  return '你选了传播方向 <b>'+d.pName+'</b>、@{E} 沿 <b>'+d.eName+'</b> —— 蓝箭头 @{H} 被右手定则'+
+    '锁定在 <b>'+d.hName+'</b>（@{E}×@{H} 必须指向传播方向）。<b>三者两两垂直</b>；'+
+    'η 是实数 ⇒ @{E} 与 @{H} 同相、不衰减。换一组方向再观察 @{H} 怎么跟。';
 }
 
 /* ══════════════════════════ 右侧面板（上半） ══════════════════════════ */
@@ -252,20 +282,36 @@ function renderSubSec(sec){
   sec.appendChild(h('<div class="ex-note" style="margin-top:7px">'+richHTML(subNote())+'</div>'));
 }
 const SLIDER_FMT={
-  epsr:v=>'ε_r = '+v.toFixed(0),
   t:v=>'t = '+v.toFixed(2)+' s',
 };
 function syncSliders(){
   const set=(k,v)=>{ const s=document.getElementById('s_'+k); if(s) s.value=v;
     const e=document.getElementById('v_'+k); if(e) e.textContent=SLIDER_FMT[k]?SLIDER_FMT[k](v):String(v); };
-  set('epsr',state.epsr); set('t',state.t);
+  set('t',state.t);
 }
 function renderSliders(sec){
   sec.innerHTML='';
-  sec.appendChild(h('<div class="slider-group-label">波与介质（理想介质，无耗）</div>'));
-  mkRange(sec,{k:'epsr',label:'相对介电常数 ε_r（μ_r=1）',wide:true,min:EPSR_RANGE[0],max:EPSR_RANGE[1],step:1,
-    get:()=>state.epsr,set:v=>{state.epsr=v; return clampState().epsr;},fmt:v=>'ε_r = '+v.toFixed(0)});
-  sec.appendChild(h('<div class="slider-group-label q" style="margin-top:10px">频率</div>'));
+  /* ---------- 方向自选（本页主角） ---------- */
+  sec.appendChild(h('<div class="slider-group-label">方向自选（μ_r = ε_r = 1）</div>'));
+  sec.appendChild(h('<div class="slider-group-label g">传播方向</div>'));
+  chipRow(sec,[{k:'p0',t:'+x'},{k:'p1',t:'+y'},{k:'p2',t:'+z'}],
+    k=>state.propAxis===+k.slice(1),
+    k=>{ state.propAxis=+k.slice(1); clampState(); resetView(); renderPanel(); updateAll(); });
+  sec.appendChild(h('<div class="slider-group-label q" style="margin-top:8px">电场 @{E} 方向（⊥ 传播的两轴）</div>'));
+  const eChips=[];
+  for(let a=0;a<3;a++){
+    if(a===state.propAxis) continue;
+    for(const s of [1,-1]) eChips.push({k:'e'+a+(s>0?'p':'m'), t:(s>0?'+':'−')+AXN[a], a, s});
+  }
+  chipRow(sec,eChips,
+    k=>{ const it=eChips.find(x=>x.k===k); return it.a===state.eAxis && it.s===state.eSign; },
+    k=>{ const it=eChips.find(x=>x.k===k); state.eAxis=it.a; state.eSign=it.s;
+         clampState(); renderPanel(); updateAll(); });
+  const d=dirInfo();
+  sec.appendChild(h('<div class="ex-note" style="margin-top:7px">'+richHTML(
+    '@{H} 方向被右手定则锁定：<b>'+d.hName+'</b>（@{E}×@{H} 必须指向 '+d.pName+'）')+'</div>'));
+  /* ---------- 频率与时间 ---------- */
+  sec.appendChild(h('<div class="slider-group-label" style="margin-top:10px">频率</div>'));
   chipRow(sec,[{k:'f0',t:'低 · 100 MHz'},{k:'f1',t:'中 · 200 MHz'},{k:'f2',t:'高 · 400 MHz'}],
     k=>state.freqIdx===+k.slice(1),
     k=>{ state.freqIdx=+k.slice(1); renderPanel(); updateAll(); });
